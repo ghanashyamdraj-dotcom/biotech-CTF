@@ -1,0 +1,24 @@
+# dependencies
+node_modules
+
+# next.js
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets - never commit
+.env
+.env.local
+.env.*.local
+
+# local mock database (npm run dev:local)
+.data
+
+# editor / assistant local settings
+.claude/
+
+# misc
+.DS_Store
+npm-debug.log*
+.vercel
