@@ -307,8 +307,9 @@ async function handleRpc(pg: PGlite, meta: Meta, name: string, req: http.Incomin
   for (const [key, val] of Object.entries(body)) {
     const idx = fn.names.indexOf(key)
     if (idx < 0) throw bad(`function ${name} has no argument "${key}"`, 'PGRST202')
-    values.push(toParam(val))
-    args.push(`${ident(key)} => $${values.length}::text::${fn.types[idx]}`)
+    const type = fn.types[idx]
+    values.push(type === 'jsonb' ? JSON.stringify(val) : toParam(val))
+    args.push(`${ident(key)} => $${values.length}::text::${type}`)
   }
   const call = `public.${ident(name)}(${args.join(', ')})`
   if (fn.returnsVoid) {
@@ -328,7 +329,41 @@ export async function startMockSupabase(options: { port?: number; dataDir?: stri
   const pg = new PGlite(options.dataDir)
   await pg.waitReady
   await applyMigrations(pg)
-  const meta = await loadMeta(pg)
+
+  // Keep startup diagnostics close to migration application: this is the actual PGlite instance
+  // served by dev:local, not a separate schema description or hardcoded mock registry.
+  const registrationObjects = await pg.query<{
+    function_name: string
+    argument_names: string[] | null
+    argument_types: string[] | null
+    return_type: string
+    table_name: string | null
+  }>(`
+    select p.proname as function_name,
+           p.proargnames as argument_names,
+           (select array_agg(format_type(t, null) order by i)
+              from unnest(string_to_array(p.proargtypes::text, ' ')::oid[]) with ordinality as u(t, i)) as argument_types,
+           format_type(p.prorettype, null) as return_type,
+           null::text as table_name
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'register_team'
+    union all
+    select null, null, null, null, table_name
+      from information_schema.tables
+     where table_schema = 'public'
+       and table_name in ('team_members', 'team_sessions', 'team_session_audit')
+     order by function_name nulls first, table_name nulls last
+  `)
+  const registrationFunction = registrationObjects.rows.find((row) => row.function_name === 'register_team')
+  const registrationTables = registrationObjects.rows.filter((row) => row.table_name).map((row) => row.table_name)
+  console.log('[mock-supabase] register_team:', registrationFunction ? JSON.stringify(registrationFunction) : 'ABSENT')
+  console.log('[mock-supabase] registration tables:', registrationTables.join(', ') || 'ABSENT')
+  let meta = await loadMeta(pg)
+  console.log('[mock-supabase] meta.functions.has(register_team):', meta.functions.has('register_team'))
+  if (!registrationFunction || !meta.functions.has('register_team')) {
+    throw new Error('PGlite registration schema verification failed: register_team is not discoverable after migrations')
+  }
 
   const server = http.createServer((req, res) => {
     void (async () => {
@@ -337,7 +372,9 @@ export async function startMockSupabase(options: { port?: number; dataDir?: stri
         const m = /^\/rest\/v1\/(.+)$/.exec(url.pathname)
         if (!m) return send(res, 404, { message: 'not found' })
         const target = decodeURIComponent(m[1])
-        if (target.startsWith('rpc/')) return await handleRpc(pg, meta, target.slice(4), req, res)
+        const rpcName = target.startsWith('rpc/') ? target.slice(4) : null
+        if ((rpcName && !meta.functions.has(rpcName)) || (!rpcName && !meta.columns.has(target))) meta = await loadMeta(pg)
+        if (rpcName) return await handleRpc(pg, meta, rpcName, req, res)
         return await handleTable(pg, meta, target, req, url, res)
       } catch (e) {
         sendError(res, e)

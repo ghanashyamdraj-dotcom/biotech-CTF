@@ -44,7 +44,7 @@ export function LandingPage({ signedIn }: LandingPageProps) {
                 {signedIn ? (
                   <div className="space-y-4">
                     <div className="border border-[rgba(54,230,181,0.14)] bg-[#02100E]/68 px-4 py-5 text-center">
-                      <p className="font-mono-tech text-[10px] tracking-[0.16em] text-[#36E6B5]">SESSION ACTIVE</p>
+                      <p className="font-mono-tech text-[10px] tracking-[0.16em] text-[#36E6B5]">REGISTRATION ACTIVE</p>
                       <p className="mt-2 text-sm leading-relaxed text-[#91AAA3]">This device is already connected to a team mission.</p>
                     </div>
                     <Link href="/play" className="bio-submit-btn font-mono-tech flex min-h-[50px] w-full items-center justify-center px-6 py-3 text-xs font-semibold tracking-[0.2em]">
@@ -55,7 +55,7 @@ export function LandingPage({ signedIn }: LandingPageProps) {
                 ) : (
                   <>
                     <LoginForm variant="landing" />
-                    <p className="mt-1 text-center text-xs leading-relaxed text-[#91AAA3]">Enter the team code provided by your organizer.</p>
+                    <p className="mt-1 text-center text-xs leading-relaxed text-[#91AAA3]">Register two to four team members. Your team will wait here until the organizer starts the event.</p>
                   </>
                 )}
               </div>

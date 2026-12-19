@@ -3,7 +3,7 @@ import { generateUniqueCodes } from '../lib/codes'
 
 export interface SeedResult {
   eventStatus: string
-  created: { name: string; code: string }[]
+  created: { name: string; code?: string | null }[]
   existingTeams: number
 }
 
@@ -31,6 +31,7 @@ export async function seedDatabase(client: SupabaseClient, options: { demoTeams?
     const codes = generateUniqueCodes(demo)
     const rows = codes.map((code, i) => ({
       name: `Demo Team ${String(i + 1).padStart(2, '0')}`,
+      normalized_name: `demo team ${String(i + 1).padStart(2, '0')}`,
       code,
       members: [`Student ${i * 4 + 1}`, `Student ${i * 4 + 2}`, `Student ${i * 4 + 3}`, `Student ${i * 4 + 4}`],
     }))

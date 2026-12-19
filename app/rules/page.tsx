@@ -158,7 +158,7 @@ export default function RulesPage() {
 
         <Section title="Good to know">
           <ul className="list-inside list-disc space-y-1 text-lg">
-            <li>Stay on the challenge pages - one login per team code, on any device.</li>
+            <li>Stay on the challenge pages - one active browser session per registered team.</li>
             <li>If the page says it cannot reach the server, keep it open: it retries by itself.</li>
             <li>Stuck, or something looks wrong? Raise your hand - do not refresh in a panic, your progress is saved.</li>
           </ul>

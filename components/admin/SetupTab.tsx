@@ -23,8 +23,7 @@ export function SetupTab({ data, refresh }: Props) {
       <section className="panel p-5">
         <h2 className="panel-title mb-3">1 · Create teams</h2>
         <p className="mb-3 text-sm text-dim">
-          One team per line. Codes are generated for you. Optionally add members after a <code className="font-mono text-accent">|</code> (or paste two or more
-          spreadsheet columns).
+          Teams may self-register from the landing page. This admin tool is retained for organizer-created teams and migration support.
         </p>
         <textarea
           className="input min-h-[14rem] !font-mono text-base"
@@ -65,22 +64,22 @@ export function SetupTab({ data, refresh }: Props) {
 
       <div className="space-y-5">
         <section className="panel p-5">
-          <h2 className="panel-title mb-3">2 · Hand out the codes</h2>
+          <h2 className="panel-title mb-3">2 · Registered team records</h2>
           <div className="flex flex-wrap gap-3">
             <Link href="/admin/codes" target="_blank" className="btn btn-primary">
-              Print code slips (or save as PDF)
+              Review registered teams
             </Link>
-            <a href="/api/admin/codes" className="btn">
-              Download CSV
-            </a>
+            <Link href="/admin" className="btn">
+              Open teams tab
+            </Link>
           </div>
-          <p className="mt-3 text-sm text-dim">In the print dialog choose &quot;Save as PDF&quot; for a file. One slip per team, cut along the dashes.</p>
+          <p className="mt-3 text-sm text-dim">Use the Teams tab to inspect each registered member and manage active sessions.</p>
         </section>
 
         <section className="panel p-5">
           <h2 className="panel-title mb-3">Login lock-outs</h2>
           <p className="mb-3 text-sm text-dim">
-            Too many wrong codes from one network (a whole class often shares one Wi-Fi IP) locks logins for a few minutes. Clear it to let everyone back in at once.
+            Failed registration attempts from one network are rate-limited. Clear the lock if a classroom network needs to try again.
           </p>
           <button className="btn" disabled={locks.busy} onClick={() => locks.run(() => api('/api/admin/clear-lockouts', { method: 'POST', body: {} }), 'Lock-outs cleared.')}>
             Clear login lock-outs
@@ -92,7 +91,7 @@ export function SetupTab({ data, refresh }: Props) {
           <h2 className="panel-title mb-3 !text-danger">Reset event (for dry runs)</h2>
           <p className="mb-3 text-sm text-dim">
             Wipes <strong className="text-fg">all solves, hints, submissions, tab-switch logs and adjustments</strong> and sets the clock back to &quot;not started&quot;. Teams and their
-            codes are kept.
+            registered teams are kept.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input className="input !w-48" placeholder="type RESET" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type RESET to confirm" />

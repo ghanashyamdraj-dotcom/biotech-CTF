@@ -1,6 +1,6 @@
 import 'server-only'
 import { db, unwrap } from './db'
-import type { AdjustmentRow, EventRow, EventStatus, FocusRow, HintRow, SolveRow, SubmissionRow, TeamRow } from '@/lib/types'
+import type { AdjustmentRow, EventRow, EventStatus, FocusRow, HintRow, SolveRow, SubmissionRow, TeamMemberRow, TeamRow } from '@/lib/types'
 
 /**
  * Every database read and write the app does, in one file. Nothing here makes decisions - the rules live in
@@ -40,22 +40,55 @@ export async function patchEvent(patch: Partial<EventRow>, whenStatus?: EventSta
 // ---- teams ----
 
 export async function listTeams(): Promise<TeamRow[]> {
-  return selectAll<TeamRow>('teams', ['created_at', 'name'])
+  const rows = await selectAll<TeamRow>('teams', ['created_at', 'name'])
+  const sessions = unwrap(await db().from('team_sessions').select('team_id,id,expires_at,last_seen_at,revoked_at'), 'read team sessions') as { team_id: string; id: string; expires_at: string; last_seen_at: string; revoked_at: string | null }[]
+  const active = new Map(sessions.filter((session) => !session.revoked_at && Date.parse(session.expires_at) > Date.now()).map((session) => [session.team_id, session]))
+  return rows.map((team) => {
+    const session = active.get(team.id)
+    return { ...team, normalized_name: team.normalized_name ?? team.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase(), active_session_id: session?.id ?? null, session_expires_at: session?.expires_at ?? null, session_last_seen_at: session?.last_seen_at ?? null }
+  })
 }
 
 export async function getTeam(id: string): Promise<TeamRow | null> {
   if (!UUID.test(id)) return null
   const rows = unwrap(await db().from('teams').select('*').eq('id', id), 'read team') as TeamRow[]
-  return rows[0] ?? null
+  return rows[0] ? { ...rows[0], normalized_name: rows[0].normalized_name ?? rows[0].name.trim().replace(/\s+/g, ' ').toLocaleLowerCase(), active_session_id: null, session_expires_at: null, session_last_seen_at: null } : null
 }
 
-export async function findTeamByCode(code: string): Promise<TeamRow | null> {
-  const rows = unwrap(await db().from('teams').select('*').eq('code', code), 'find team') as TeamRow[]
-  return rows[0] ?? null
+export async function listTeamMembers(teamId?: string): Promise<TeamMemberRow[]> {
+  let q = db().from('team_members').select('*').order('created_at', { ascending: true })
+  if (teamId) q = q.eq('team_id', teamId)
+  return unwrap(await q, 'read team members') as TeamMemberRow[]
 }
 
-export async function insertTeams(rows: { name: string; code: string; members: string[] }[]): Promise<TeamRow[]> {
-  return unwrap(await db().from('teams').insert(rows).select(), 'create teams') as TeamRow[]
+export async function registerTeam(input: {
+  name: string
+  members: { fullName: string; usn: string; isLeader: boolean }[]
+  tokenHash: string
+  expiresAt: string
+}): Promise<string> {
+  const result = unwrap(await db().rpc('register_team', {
+    p_name: input.name,
+    p_members: input.members,
+    p_token_hash: input.tokenHash,
+    p_expires_at: input.expiresAt,
+  }), 'register team')
+  return String(result)
+}
+
+export async function findActiveTeamSession(tokenHash: string): Promise<{ team_id: string } | null> {
+  const rows = unwrap(await db().from('team_sessions').select('team_id,expires_at,revoked_at').eq('token_hash', tokenHash), 'find team session') as { team_id: string; expires_at: string; revoked_at: string | null }[]
+  const row = rows[0]
+  if (!row || row.revoked_at || Date.parse(row.expires_at) <= Date.now()) return null
+  return { team_id: row.team_id }
+}
+
+export async function revokeTeamSession(teamId: string, action = 'force_logout'): Promise<void> {
+  unwrap(await db().rpc('revoke_team_session', { p_team_id: teamId, p_action: action }), 'revoke team session')
+}
+
+export async function insertTeams(rows: { name: string; code?: string | null; members?: string[]; normalized_name?: string }[]): Promise<TeamRow[]> {
+  return unwrap(await db().from('teams').insert(rows.map((row) => ({ ...row, normalized_name: row.normalized_name ?? row.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() }))).select(), 'create teams') as TeamRow[]
 }
 
 export async function deleteTeam(id: string): Promise<void> {

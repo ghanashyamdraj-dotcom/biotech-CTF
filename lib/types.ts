@@ -72,12 +72,28 @@ export interface EventRow {
   ended_at: string | null
 }
 
+export interface TeamMemberRow {
+  id: string
+  team_id: string
+  full_name: string
+  normalized_full_name: string
+  usn: string
+  normalized_usn: string
+  is_leader: boolean
+  created_at: string
+}
+
 export interface TeamRow {
   id: string
   name: string
-  code: string
+  normalized_name: string
+  /** Legacy column retained only for migration compatibility; never used for team access. */
+  code?: string | null
   members: string[]
   created_at: string
+  active_session_id: string | null
+  session_expires_at: string | null
+  session_last_seen_at: string | null
 }
 
 export interface SolveRow {

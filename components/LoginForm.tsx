@@ -3,65 +3,43 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { api } from './api'
 
-interface LoginFormProps {
-  variant?: 'default' | 'landing'
-}
+interface LoginFormProps { variant?: 'default' | 'landing' }
+interface Member { fullName: string; usn: string }
 
 export function LoginForm({ variant = 'default' }: LoginFormProps) {
   const router = useRouter()
-  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [members, setMembers] = useState<Member[]>([{ fullName: '', usn: '' }, { fullName: '', usn: '' }])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const landing = variant === 'landing'
+  const update = (index: number, field: keyof Member, value: string) => setMembers((current) => current.map((member, i) => (i === index ? { ...member, [field]: value } : member)))
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (busy || !code.trim()) return
-    setBusy(true)
-    setError(null)
+    if (busy) return
+    setBusy(true); setError(null)
     try {
-      await api('/api/login', { method: 'POST', body: { code } })
-      router.push('/play')
-      router.refresh()
+      await api('/api/login', { method: 'POST', body: { name, members } })
+      router.push('/play'); router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong.')
+      setError(err instanceof Error ? err.message : 'Registration failed.')
       setBusy(false)
     }
   }
 
-  const landing = variant === 'landing'
-
-  return (
-    <form onSubmit={onSubmit} className={landing ? 'space-y-5' : 'space-y-4'}>
-      <label htmlFor="code" className={landing ? 'font-mono-tech block text-[11px] font-medium tracking-[0.18em] text-[#E5F4F0]' : 'panel-title block'}>
-        {landing ? 'TEAM CODE' : 'Team code'}
-      </label>
-      <input
-        id="code"
-        className={landing ? 'bio-input font-mono-tech min-h-[52px] w-full rounded px-4 py-3 text-center text-xl font-semibold uppercase tracking-[0.2em] sm:text-2xl' : 'input text-center text-2xl font-bold uppercase tracking-[0.2em]'}
-        placeholder="CODON-XXXX"
-        value={code}
-        onChange={(e) => {
-          setCode(e.target.value.toUpperCase())
-          if (error) setError(null)
-        }}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? 'team-code-error' : undefined}
-        autoComplete="off"
-        autoCapitalize="characters"
-        autoCorrect="off"
-        spellCheck={false}
-        maxLength={64}
-        autoFocus
-      />
-      <button
-        className={landing ? 'bio-submit-btn font-mono-tech flex min-h-[50px] w-full items-center justify-center gap-2 px-6 py-3 text-xs font-semibold tracking-[0.2em]' : 'btn btn-primary w-full py-3 text-base'}
-        disabled={busy || !code.trim()}
-      >
-        {busy ? 'AUTHENTICATING...' : landing ? 'ENTER LAB 7 →' : 'Enter Lab 7'}
-      </button>
-      <p role="alert" aria-live="polite" id="team-code-error" className={`min-h-[1.5rem] text-center font-mono text-sm ${error ? 'text-danger' : 'text-transparent'}`}>
-        {error ?? '.'}
-      </p>
-    </form>
-  )
+  return <form onSubmit={onSubmit} className={landing ? 'space-y-5' : 'space-y-4'}>
+    <label htmlFor="team-name" className={landing ? 'font-mono-tech block text-[11px] font-medium tracking-[0.18em] text-[#E5F4F0]' : 'panel-title block'}>TEAM NAME</label>
+    <input id="team-name" className={landing ? 'bio-input min-h-[52px] w-full rounded px-4 py-3 text-center text-xl font-semibold' : 'input'} placeholder="Enter your team name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus required />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between"><label className={landing ? 'font-mono-tech text-[11px] tracking-[0.18em]' : 'panel-title'}>TEAM MEMBERS</label><span className="text-xs text-[#91AAA3]">{members.length}/4 · first member is leader</span></div>
+      {members.map((member, index) => <div key={index} className="grid gap-2 sm:grid-cols-2">
+        <input className={landing ? 'bio-input min-h-[46px] rounded px-3 py-2' : 'input'} placeholder={index === 0 ? 'Team leader full name' : 'Full name'} value={member.fullName} onChange={(e) => update(index, 'fullName', e.target.value)} maxLength={120} required />
+        <div className="flex gap-2"><input className={landing ? 'bio-input min-h-[46px] min-w-0 flex-1 rounded px-3 py-2 uppercase' : 'input min-w-0 flex-1'} placeholder="USN" value={member.usn} onChange={(e) => update(index, 'usn', e.target.value)} maxLength={64} required />{index > 1 && <button type="button" className="btn btn-sm" onClick={() => setMembers((current) => current.filter((_, i) => i !== index))} aria-label={`Remove member ${index + 1}`}>×</button>}</div>
+      </div>)}
+      {members.length < 4 && <button type="button" className="btn w-full" onClick={() => setMembers((current) => [...current, { fullName: '', usn: '' }])}>+ Add member</button>}
+    </div>
+    <button className={landing ? 'bio-submit-btn font-mono-tech flex min-h-[50px] w-full items-center justify-center gap-2 px-6 py-3 text-xs font-semibold tracking-[0.2em]' : 'btn btn-primary w-full py-3 text-base'} disabled={busy}>{busy ? 'REGISTERING...' : 'START →'}</button>
+    <p role="alert" aria-live="polite" className={`min-h-[1.5rem] text-center font-mono text-sm ${error ? 'text-danger' : 'text-transparent'}`}>{error ?? '.'}</p>
+  </form>
 }

@@ -27,7 +27,7 @@ async function main() {
 
   const client = createClient(mock.url, key, { auth: { persistSession: false } })
   const seeded = await seedDatabase(client, { demoTeams: Number(process.env.DEMO_TEAMS ?? 6) })
-  const teams = (await client.from('teams').select('name, code').order('created_at')).data as { name: string; code: string }[]
+  const teams = (await client.from('teams').select('name').order('created_at')).data as { name: string }[]
 
   const port = process.env.PORT ?? '3000'
   console.log('\n  BREACH AT LAB 7 - local mode (no Supabase needed)')
@@ -35,8 +35,8 @@ async function main() {
   console.log(`  App        http://localhost:${port}`)
   console.log(`  Organizer  http://localhost:${port}/admin   password: ${adminPassword}`)
   console.log(`  Database   embedded Postgres in .data/pglite${seeded.created.length ? ' (new)' : ''}`)
-  console.log('\n  Team codes:')
-  for (const t of teams) console.log(`    ${t.name.padEnd(14)} ${t.code}`)
+  console.log('\n  Registered teams:')
+  for (const t of teams) console.log(`    ${t.name}`)
   console.log('')
 
   const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next')

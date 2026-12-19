@@ -210,7 +210,6 @@ export async function buildAdminOverview(nowMs: number = Date.now()): Promise<Ad
     return {
       id: s.teamId,
       name: s.name,
-      code: team.code,
       members: team.members,
       score: s.score,
       solves: s.solveCount,

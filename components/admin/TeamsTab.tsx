@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AdminOverview } from '@/lib/api-types'
 import { api } from '../api'
 import { Message, useAction } from './useAction'
@@ -10,6 +10,15 @@ interface Props {
   refresh: () => void
 }
 
+function RegistrationDetails({ teamId }: { teamId: string }) {
+  const [members, setMembers] = useState<{ fullName: string; usn: string; isLeader: boolean }[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { api<{ teams: { id: string; members: { fullName: string; usn: string; isLeader: boolean }[] }[] }>('/api/admin/teams').then((result) => setMembers(result.teams.find((team) => team.id === teamId)?.members ?? [])).catch((err) => setError(err instanceof Error ? err.message : 'Could not load member details.')) }, [teamId])
+  if (error) return <p className="mt-2 text-xs text-danger">{error}</p>
+  if (!members) return <p className="mt-2 text-xs text-dim">Loading registered members…</p>
+  return <ul className="mt-2 space-y-1 text-xs text-dim">{members.map((member) => <li key={member.usn}>{member.isLeader ? '★ ' : ''}{member.fullName} · <span className="font-mono text-cyan">{member.usn}</span></li>)}</ul>
+}
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString() : '-')
 
 export function TeamsTab({ data, refresh }: Props) {
@@ -17,6 +26,7 @@ export function TeamsTab({ data, refresh }: Props) {
   const remove = useAction(refresh)
   const { ask, dialog } = useConfirm()
   const [teamId, setTeamId] = useState('')
+  const [expandedTeam, setExpandedTeam] = useState<string | null>(null)
   const [delta, setDelta] = useState('')
   const [reason, setReason] = useState('')
   const beforeStart = data.event.status === 'not_started'
@@ -70,7 +80,7 @@ export function TeamsTab({ data, refresh }: Props) {
               <tr>
                 <th>#</th>
                 <th>Team</th>
-                <th>Code</th>
+                <th>Members</th>
                 <th className="text-right">Score</th>
                 <th className="text-center">Hints</th>
                 <th className="text-center" title="Window lost focus / tab hidden">
@@ -90,10 +100,10 @@ export function TeamsTab({ data, refresh }: Props) {
                 <tr key={t.id}>
                   <td className="font-mono text-dim">{t.rank}</td>
                   <td>
-                    <span className="font-bold">{t.name}</span>
-                    {t.members.length > 0 && <div className="text-xs text-dim">{t.members.join(', ')}</div>}
+                    <button className="text-left font-bold hover:text-accent" onClick={() => setExpandedTeam(expandedTeam === t.id ? null : t.id)}>{t.name}</button>
+                    {expandedTeam === t.id ? <RegistrationDetails teamId={t.id} /> : <div className="text-xs text-dim">{t.members.length} registered member{t.members.length === 1 ? '' : 's'} · click to inspect</div>}
                   </td>
-                  <td className="font-mono text-sm text-cyan">{t.code}</td>
+                  <td className="font-mono text-sm text-cyan">{t.members.length}</td>
                   <td className="text-right font-mono text-lg font-bold text-accent">{t.score}</td>
                   <td className="text-center font-mono">{t.hintsUsed}</td>
                   <td className={`text-center font-mono ${t.blur + t.hidden >= 10 ? 'font-bold text-amber' : 'text-dim'}`}>
@@ -118,12 +128,21 @@ export function TeamsTab({ data, refresh }: Props) {
                     <button className="btn btn-sm" onClick={() => setTeamId(t.id)}>
                       Adjust
                     </button>{' '}
+                    <button
+                      className="btn btn-sm"
+                      onClick={async () => {
+                        const ok = await ask({ title: `Terminate ${t.name}'s session?`, body: 'The current browser will be signed out. The team must contact an organizer for recovery.', confirmLabel: 'Terminate session', danger: true })
+                        if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id, action: 'force_logout' } }), `Terminated ${t.name}'s session.`)
+                      }}
+                    >
+                      Force logout
+                    </button>{' '}
                     {beforeStart && (
                       <button
                         className="btn btn-sm btn-danger"
                         disabled={remove.busy}
                         onClick={async () => {
-                          const ok = await ask({ title: `Delete ${t.name}?`, body: 'The team and its login code are removed. This cannot be undone.', confirmLabel: 'Delete team', danger: true })
+                          const ok = await ask({ title: `Delete ${t.name}?`, body: 'The team and its registered members are removed. This cannot be undone.', confirmLabel: 'Delete team', danger: true })
                           if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id } }), `Deleted ${t.name}.`)
                         }}
                       >

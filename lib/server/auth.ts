@@ -4,14 +4,17 @@ import { LOGIN_MAX_FAILS, LOGIN_WINDOW_SEC } from '@/config/rules'
 import type { TeamRow } from '@/lib/types'
 import { ApiError } from './http'
 import { ADMIN_COOKIE, TEAM_COOKIE, readCookie, verifySession } from './session'
-import { clearLoginFails, countLoginFails, getTeam, recordLoginFail } from './store'
+import { clearLoginFails, countLoginFails, findActiveTeamSession, getTeam, recordLoginFail } from './store'
 import { requireEnv } from './env'
 
 export async function requireTeam(req: Request): Promise<TeamRow> {
-  const id = await verifySession('team', readCookie(req, TEAM_COOKIE))
-  if (!id) throw new ApiError(401, 'unauthorized', 'Please log in with your team code.')
+  const token = readCookie(req, TEAM_COOKIE)
+  if (!token) throw new ApiError(401, 'unauthorized', 'Register your team to continue.')
+  const session = await findActiveTeamSession(createHash('sha256').update(token).digest('hex'))
+  if (!session) throw new ApiError(401, 'session_revoked', 'This browser session is no longer active. Contact the organizer for a session reset.')
+  const id = session.team_id
   const team = await getTeam(id)
-  if (!team) throw new ApiError(401, 'unauthorized', 'That team no longer exists. Please log in again.')
+  if (!team) throw new ApiError(401, 'unauthorized', 'That team no longer exists. Please contact the organizer.')
   return team
 }
 

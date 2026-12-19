@@ -105,8 +105,10 @@ export interface LeaderboardPayload {
 export interface AdminTeamRow {
   id: string
   name: string
-  code: string
   members: string[]
+  registeredMembers?: { fullName: string; usn: string; isLeader: boolean }[]
+  createdAt?: string
+  sessionActive?: boolean
   score: number
   solves: number
   hintsUsed: number

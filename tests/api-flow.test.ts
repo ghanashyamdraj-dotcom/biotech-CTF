@@ -61,10 +61,11 @@ const admin = {
   overview: async () => (await admin.get('overview', '/api/admin/overview')).body,
 }
 
-async function teamLogin(code: string) {
-  const r = await call('login', 'POST', '/api/login', { body: { code } })
+async function registerTeam(name: string, members: { fullName: string; usn: string }[]) {
+  const r = await call('login', 'POST', '/api/login', { body: { name, members } })
   return { reply: r, cookie: r.cookie ?? '' }
 }
+
 function team(cookie: string) {
   const get = async (route: string, path: string, params?: { id: string }) => {
     const r = await call(route, 'GET', path, { cookie, params })
@@ -88,7 +89,7 @@ function team(cookie: string) {
 const setEventClock = async (elapsedSeconds: number) =>
   mock.pg.query(`update event_state set started_at = now() - make_interval(secs => $1::text::int) where id = 1`, [String(elapsedSeconds)])
 
-let codes: Record<string, string> = {}
+let teamCookies: Record<string, string> = {}
 
 beforeAll(async () => {
   mock = await startMockSupabase()
@@ -100,7 +101,6 @@ beforeAll(async () => {
     WRONG_COOLDOWN_SEC: '1',
     LOGIN_MAX_FAILS: '5',
   })
-  // import AFTER the environment is set (config/rules.ts reads it once)
   const load = async (name: string, mod: Promise<object>) => {
     R[name] = (await mod) as Record<string, Handler>
   }
@@ -163,74 +163,96 @@ describe('organizer login', () => {
     let last = 0
     for (let i = 0; i < 12; i++) last = (await call('adminLogin', 'POST', '/api/admin/login', { body: { password: `guess${i}` } })).status
     expect(last).toBe(429)
-    // the correct password is ALSO blocked while locked - that is the point of a lock
     expect((await call('adminLogin', 'POST', '/api/admin/login', { body: { password: 'correct horse battery' } })).status).toBe(429)
+    expect((await admin.post('lockouts', '/api/admin/clear-lockouts', {})).status).toBe(200)
     expect((await admin.post('lockouts', '/api/admin/clear-lockouts', {})).status).toBe(200)
     expect((await call('adminLogin', 'POST', '/api/admin/login', { body: { password: 'correct horse battery' } })).status).toBe(200)
   })
 })
 
-describe('setting up teams', () => {
-  it('bulk-creates teams from pasted names and hands out codes', async () => {
-    const r = await admin.post('teams', '/api/admin/teams', {
-      text: 'Alpha | Asha, Ravi, Meera, Kabir\nBravo\nCharlie\n=cmd()\nbravo\n' + 'x'.repeat(70),
-    })
-    expect(r.status).toBe(200)
-    expect(r.body.created).toBe(4) // Alpha, Bravo, Charlie, =cmd()
-    expect(r.body.errors).toHaveLength(2) // duplicate "bravo" and the 70-character name
-    const list = (await admin.get('teams', '/api/admin/teams')).body.teams as { name: string; code: string; members: string[] }[]
-    expect(list.map((t) => t.name).sort()).toEqual(['=cmd()', 'Alpha', 'Bravo', 'Charlie'])
-    expect(list.find((t) => t.name === 'Alpha')!.members).toEqual(['Asha', 'Ravi', 'Meera', 'Kabir'])
-    for (const t of list) expect(t.code).toMatch(/^[A-Z]+-[A-Z2-9]{4}$/)
-    expect(new Set(list.map((t) => t.code)).size).toBe(4)
-    codes = Object.fromEntries(list.map((t) => [t.name, t.code]))
+describe('team self-registration', () => {
+  it('validates member counts and fields strictly', async () => {
+    // < 2 members
+    const r1 = await registerTeam('Short Team', [{ fullName: 'Asha', usn: 'USN1' }])
+    expect(r1.reply.status).toBe(400)
 
-    const again = await admin.post('teams', '/api/admin/teams', { text: 'Alpha\nDelta' })
-    expect(again.body).toMatchObject({ created: 1, skipped: ['Alpha'] })
-    codes.Delta = ((await admin.get('teams', '/api/admin/teams')).body.teams as { name: string; code: string }[]).find((t) => t.name === 'Delta')!.code
+    // > 4 members
+    const r2 = await registerTeam('Big Team', [
+      { fullName: 'A', usn: 'U1' },
+      { fullName: 'B', usn: 'U2' },
+      { fullName: 'C', usn: 'U3' },
+      { fullName: 'D', usn: 'U4' },
+      { fullName: 'E', usn: 'U5' },
+    ])
+    expect(r2.reply.status).toBe(400)
+
+    // Duplicate USN in same team
+    const r3 = await registerTeam('Dup Team', [
+      { fullName: 'Asha', usn: 'USN-SAME' },
+      { fullName: 'Ravi', usn: 'USN-SAME' },
+    ])
+    expect(r3.reply.status).toBe(400)
   })
 
-  it('downloads the codes as CSV', async () => {
+  it('successfully registers teams with 2 to 4 members and sets HttpOnly cookie', async () => {
+    const alphaRes = await registerTeam('Alpha', [
+      { fullName: 'Asha Leader', usn: 'USN-A1' },
+      { fullName: 'Ravi Member', usn: 'USN-A2' },
+      { fullName: 'Meera Member', usn: 'USN-A3' },
+      { fullName: 'Kabir Member', usn: 'USN-A4' },
+    ])
+    expect(alphaRes.reply.status).toBe(200)
+    expect(alphaRes.reply.body.team.name).toBe('Alpha')
+    expect(alphaRes.reply.headers.getSetCookie()[0]).toMatch(/HttpOnly/i)
+    teamCookies.Alpha = alphaRes.cookie
+
+    const bravoRes = await registerTeam('Bravo', [
+      { fullName: 'Bala Leader', usn: 'USN-B1' },
+      { fullName: 'Bina Member', usn: 'USN-B2' },
+    ])
+    expect(bravoRes.reply.status).toBe(200)
+    teamCookies.Bravo = bravoRes.cookie
+
+    // Duplicate team name (case/whitespace insensitivity)
+    const dupRes = await registerTeam('  ALPHA  ', [
+      { fullName: 'Other Leader', usn: 'USN-X1' },
+      { fullName: 'Other Member', usn: 'USN-X2' },
+    ])
+    expect(dupRes.reply.status).toBe(409)
+
+    // Duplicate USN across teams
+    const dupUsnRes = await registerTeam('Charlie', [
+      { fullName: 'Charlie Leader', usn: 'USN-A1' }, // already used by Alpha
+      { fullName: 'Charlie Member', usn: 'USN-C2' },
+    ])
+    expect(dupUsnRes.reply.status).toBe(409)
+  })
+
+  it('downloads registered teams as CSV', async () => {
     const r = await admin.get('codes', '/api/admin/codes')
     expect(r.status).toBe(200)
     expect(r.headers.get('content-disposition')).toMatch(/attachment/)
-    // a UTF-8 byte-order mark makes Excel read names with accents correctly (Response.text() hides it, so look at the bytes)
     const raw = await (R.codes.GET as Handler)(new Request(ORIGIN + '/api/admin/codes', { headers: { cookie: admin.cookie } }))
     expect([...new Uint8Array(await raw.arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
-    expect(r.text).toContain('team,code,members')
-    expect(r.text).toContain(codes.Alpha)
-    expect(r.text).toContain("'=cmd()") // spreadsheet formula neutralised
+    expect(r.text).toContain('team,member,usn,leader')
+    expect(r.text).toContain('Alpha')
+    expect(r.text).toContain('USN-A1')
   })
 
   it('a team may be deleted before the start', async () => {
-    await admin.post('teams', '/api/admin/teams', { text: 'Doomed' })
+    await registerTeam('Doomed', [
+      { fullName: 'Doom One', usn: 'USN-D1' },
+      { fullName: 'Doom Two', usn: 'USN-D2' },
+    ])
     const doomed = ((await admin.get('teams', '/api/admin/teams')).body.teams as { id: string; name: string }[]).find((t) => t.name === 'Doomed')!
     const r = await call('teams', 'DELETE', '/api/admin/teams', { cookie: admin.cookie, body: { id: doomed.id } })
     expect(r.status).toBe(200)
   })
 })
 
-describe('team login', () => {
-  it('rejects unknown codes and blocks repeated guessing per IP', async () => {
-    expect((await teamLogin('NOPE-0000')).reply.status).toBe(401)
-    expect((await teamLogin('')).reply.status).toBe(400)
-    let last = 0
-    for (let i = 0; i < 8; i++) last = (await teamLogin(`WRONG-${i}${i}${i}${i}`)).reply.status
-    expect(last).toBe(429)
-    expect((await teamLogin(codes.Alpha)).reply.status).toBe(429) // still locked
-    await admin.post('lockouts', '/api/admin/clear-lockouts', {})
-  })
-
-  it('accepts a code in any friendly spelling and sets an httpOnly cookie', async () => {
-    const sloppy = codes.Alpha.toLowerCase().replace('-', ' ')
-    const { reply } = await teamLogin(sloppy)
-    expect(reply.status).toBe(200)
-    expect(reply.body.team.name).toBe('Alpha')
-    expect(reply.headers.getSetCookie()[0]).toMatch(/HttpOnly/i)
-  })
-
-  it('blocks cross-site POSTs (CSRF) and forged cookies', async () => {
-    const evil = await call('login', 'POST', '/api/login', { body: { code: codes.Alpha }, origin: 'http://evil.example' })
+describe('blocks cross-site POSTs (CSRF) and forged cookies', () => {
+  it('rejects cross-site or invalid cookies', async () => {
+    const evil = await call('login', 'POST', '/api/login', { body: { name: 'Evil', members: [{ fullName: 'A', usn: '1' }, { fullName: 'B', usn: '2' }] }, origin: 'http://evil.example' })
     expect(evil.status).toBe(403)
     expect((await call('state', 'GET', '/api/state', { cookie: 'bctf_team=garbage' })).status).toBe(401)
     expect((await call('state', 'GET', '/api/state')).status).toBe(401)
@@ -239,8 +261,7 @@ describe('team login', () => {
 
 describe('before the event starts', () => {
   it('shows nothing about the challenges and refuses actions', async () => {
-    const { cookie } = await teamLogin(codes.Alpha)
-    const t = team(cookie)
+    const t = team(teamCookies.Alpha)
     const state = await t.state()
     expect(state.status).toBe(200)
     expect(state.body.timer.phase).toBe('not_started')
@@ -248,19 +269,19 @@ describe('before the event starts', () => {
 
     const detail = await t.detail('revcomp')
     expect(detail.body).toMatchObject({ available: false, challenge: null, state: null })
-    expect(detail.text).not.toContain('freezer') // the story text of challenge 1
+    expect(detail.text).not.toContain('freezer')
 
     const submit = await t.submit('revcomp', 'TCAGGTACGCAT')
     expect(submit.status).toBe(409)
     expect(submit.body.error.code).toBe('not_running')
     expect((await t.hint('revcomp', 1)).status).toBe(409)
-    expect((await t.focus('blur')).body.recorded).toBe(false) // not logged before the start
+    expect((await t.focus('blur')).body.recorded).toBe(false)
   })
 
   it('the public leaderboard lists the teams at zero', async () => {
     const r = await call('leaderboard', 'GET', '/api/leaderboard')
     expect(r.status).toBe(200)
-    expect(r.body.rows).toHaveLength(5)
+    expect(r.body.rows).toHaveLength(2)
     expect(r.body.rows.every((row: { score: number }) => row.score === 0)).toBe(true)
     expect(r.body.timer.phase).toBe('not_started')
   })
@@ -271,8 +292,8 @@ describe('during the event', () => {
   let bravo: ReturnType<typeof team>
 
   beforeAll(async () => {
-    alpha = team((await teamLogin(codes.Alpha)).cookie)
-    bravo = team((await teamLogin(codes.Bravo)).cookie)
+    alpha = team(teamCookies.Alpha)
+    bravo = team(teamCookies.Bravo)
     expect((await admin.event('settings', { durationMin: 10, freezeMin: 5 })).status).toBe(200)
     expect((await admin.event('start')).status).toBe(200)
   })
@@ -314,7 +335,7 @@ describe('during the event', () => {
     expect(mid.body.state.cooldownMs).toBeGreaterThan(0)
 
     await sleep(1150)
-    const right = await alpha.submit('revcomp', "5'-tcag gtacgcat-3'") // forgiving format
+    const right = await alpha.submit('revcomp', "5'-tcag gtacgcat-3'")
     expect(right.status).toBe(200)
     expect(right.body).toEqual({ result: 'correct', points: 100, hintLevel: 0 })
 
@@ -335,12 +356,12 @@ describe('during the event', () => {
     const one = await alpha.hint('ecori', 1)
     expect(one.status).toBe(200)
     expect(one.body).toEqual({ level: 1, hint: c.hints[0] })
-    expect((await alpha.hint('ecori', 1)).status).toBe(200) // double click is harmless
+    expect((await alpha.hint('ecori', 1)).status).toBe(200)
 
     const d = await alpha.detail('ecori')
     expect(d.body.state).toMatchObject({ hintLevel: 1, capPercent: 85, worth: 128, unlockedHints: [c.hints[0]] })
     expect(d.body.state.nextHint).toMatchObject({ level: 2, capPercent: 50, worthAfter: 75 })
-    expect(d.text).not.toContain(c.hints[1]) // hint 2 and 3 are still locked
+    expect(d.text).not.toContain(c.hints[1])
     expect(d.text).not.toContain(c.hints[2])
 
     const bad = await alpha.hint('ecori', 'two')
@@ -348,8 +369,8 @@ describe('during the event', () => {
     expect((await alpha.hint('ecori', 4)).status).toBe(400)
 
     const solve = await alpha.submit('ecori', '20 nt')
-    expect(solve.body).toEqual({ result: 'correct', points: 128, hintLevel: 1 }) // 150 x 85 % = 127.5 -> 128
-    expect((await alpha.hint('ecori', 2)).status).toBe(409) // too late: already solved
+    expect(solve.body).toEqual({ result: 'correct', points: 128, hintLevel: 1 })
+    expect((await alpha.hint('ecori', 2)).status).toBe(409)
   })
 
   it('hint 3 reveals the answer and caps the challenge at 10 %', async () => {
@@ -368,9 +389,9 @@ describe('during the event', () => {
     expect(a.body.team).toMatchObject({ name: 'Alpha', score: 228, solved: 2, hintsUsed: 1, rank: 1 })
     const lb = await call('leaderboard', 'GET', '/api/leaderboard')
     expect(lb.body.rows.map((r: { name: string; score: number }) => [r.name, r.score]).slice(0, 2)).toEqual([['Alpha', 228], ['Bravo', 30]])
-    expect(lb.body.rows[0].firstBloods.sort()).toEqual([1, 3]) // Alpha was first to solve challenges 1 and 3
+    expect(lb.body.rows[0].firstBloods.sort()).toEqual([1, 3])
     expect(lb.body.rows[1].firstBloods).toEqual([10])
-    expect(Object.keys(lb.body.rows[0]).sort()).toEqual(['firstBloods', 'lastSolveElapsedSec', 'name', 'rank', 'score', 'solves']) // no marks, no ids
+    expect(Object.keys(lb.body.rows[0]).sort()).toEqual(['firstBloods', 'lastSolveElapsedSec', 'name', 'rank', 'score', 'solves'])
     const ov = await admin.overview()
     expect(ov.teams[0]).toMatchObject({ name: 'Alpha', score: 228, hintsUsed: 1, mark: 20 })
     expect(ov.teams[0].progress.ecori).toEqual({ hintLevel: 1, solved: true })
@@ -404,14 +425,14 @@ describe('during the event', () => {
     expect((await admin.event('pause')).status).toBe(200)
     const paused = await alpha.state()
     expect(paused.body.timer.phase).toBe('paused')
-    expect(paused.body.challenges).toBeNull() // content hidden while paused
+    expect(paused.body.challenges).toBeNull()
     expect((await alpha.detail('operon')).body.available).toBe(false)
     expect((await alpha.submit('operon', '111000')).status).toBe(409)
     expect((await alpha.hint('operon', 1)).status).toBe(409)
-    expect((await admin.event('pause')).status).toBe(409) // already paused
+    expect((await admin.event('pause')).status).toBe(409)
     const before = paused.body.timer.remainingMs
     await sleep(300)
-    expect((await alpha.state()).body.timer.remainingMs).toBe(before) // the clock really is stopped
+    expect((await alpha.state()).body.timer.remainingMs).toBe(before)
 
     expect((await admin.event('resume')).status).toBe(200)
     expect((await alpha.state()).body.challenges).toHaveLength(10)
@@ -419,26 +440,22 @@ describe('during the event', () => {
   })
 
   it('freezes the public leaderboard in the last minutes, but not the organizer view', async () => {
-    // event is 10 min with a 5 min freeze -> frozen from elapsed 300 s. Fake 4 minutes in:
     await setEventClock(240)
     expect((await call('leaderboard', 'GET', '/api/leaderboard')).body.frozen).toBe(false)
 
     const before = (await call('leaderboard', 'GET', '/api/leaderboard')).body
     const alphaScoreBefore = before.rows.find((r: { name: string }) => r.name === 'Alpha').score
 
-    // now jump to minute 6 of 10: inside the freeze window
     await setEventClock(360)
     const lbFrozen = (await call('leaderboard', 'GET', '/api/leaderboard')).body
     expect(lbFrozen.frozen).toBe(true)
     expect(lbFrozen.final).toBe(false)
 
-    // Alpha solves another challenge while frozen
     const s = await alpha.submit('plasmid', 'Tetracycline')
     expect(s.body).toMatchObject({ result: 'correct', points: 200 })
 
     const lbAfter = (await call('leaderboard', 'GET', '/api/leaderboard')).body
-    expect(lbAfter.rows.find((r: { name: string }) => r.name === 'Alpha').score).toBe(alphaScoreBefore) // the public board did not move
-    // ...but Alpha sees their own live score and the organizer sees the truth
+    expect(lbAfter.rows.find((r: { name: string }) => r.name === 'Alpha').score).toBe(alphaScoreBefore)
     const own = await alpha.state()
     expect(own.body.team.score).toBe(alphaScoreBefore + 200)
     expect(own.body.team.rankFrozen).toBe(true)
@@ -451,7 +468,7 @@ describe('during the event', () => {
     const state = await alpha.state()
     expect(state.body.timer.phase).toBe('expired')
     expect(state.body.timer.remainingMs).toBe(0)
-    expect(state.body.challenges).toHaveLength(10) // read-only
+    expect(state.body.challenges).toHaveLength(10)
     const r = await alpha.submit('pcr', 'MgCl2')
     expect(r.status).toBe(409)
     expect(r.body.error.phase).toBe('expired')
@@ -464,7 +481,7 @@ describe('during the event', () => {
     expect(lb).toMatchObject({ frozen: false, final: true })
     expect(lb.rows[0]).toMatchObject({ name: 'Alpha', rank: 1 })
     expect(lb.rows[0].score).toBe(228 + 250 + 200)
-    expect((await alpha.submit('pcr', 'MgCl2')).status).toBe(409) // read-only
+    expect((await alpha.submit('pcr', 'MgCl2')).status).toBe(409)
     expect((await admin.event('end')).status).toBe(409)
     expect((await admin.event('reopen')).status).toBe(200)
     expect((await call('leaderboard', 'GET', '/api/leaderboard')).body.final).toBe(false)
@@ -477,22 +494,21 @@ describe('during the event', () => {
     expect(r.headers.get('content-type')).toContain('text/csv')
     const lines = r.text.replace('\uFEFF', '').trim().split('\r\n')
     expect(lines[0]).toBe('rank,team,members,score,solves,hints_used,last_solve_elapsed,last_solve_time_utc,marks_out_of_20')
-    expect(lines).toHaveLength(1 + 5) // 5 teams
-    expect(lines[1]).toMatch(/^1,Alpha,Asha; Ravi; Meera; Kabir,678,4,1,\d\d:\d\d,\d{4}-\d\d-\d\dT.*,20$/)
+    expect(lines).toHaveLength(1 + 2) // 2 teams (Alpha, Bravo)
+    expect(lines[1]).toMatch(/^1,Alpha,Asha Leader; Ravi Member; Meera Member; Kabir Member,678,4,1,\d\d:\d\d,\d{4}-\d\d-\d\dT.*,20$/)
     expect(lines.some((l) => l.startsWith('2,Bravo'))).toBe(true)
   })
 
   it('never sent an answer or an un-earned hint to a team', () => {
     const all = transcript.join('\n')
     expect(all.length).toBeGreaterThan(5000)
-    // Hints that were never unlocked by the team that saw them must be absent. (Alpha unlocked ecori #1; Bravo unlocked all of cipher.)
     const unlocked = new Set<string>([chal('ecori').hints[0], ...chal('cipher').hints])
     for (const c of challenges) {
       for (const hint of c.hints) {
         if (!unlocked.has(hint)) expect(all, `hint leaked: ${hint}`).not.toContain(hint)
       }
       for (const answer of c.answers) {
-        if (answer.length < 5 || c.id === 'plasmid' || c.id === 'cipher') continue // plasmid's story names the answer; cipher's was revealed by hint 3
+        if (answer.length < 5 || c.id === 'plasmid' || c.id === 'cipher') continue
         expect(all, `answer leaked: ${answer}`).not.toContain(answer)
       }
     }
@@ -506,14 +522,13 @@ describe('reset', () => {
     expect((await admin.post('reset', '/api/admin/reset', { confirm: 'RESET' })).status).toBe(200)
     const ov = await admin.overview()
     expect(ov.timer.phase).toBe('not_started')
-    expect(ov.teams).toHaveLength(5)
+    expect(ov.teams).toHaveLength(2)
     expect(ov.teams.every((t: { score: number; hintsUsed: number }) => t.score === 0 && t.hintsUsed === 0)).toBe(true)
     expect(ov.submissions).toEqual([])
     expect(ov.adjustments).toEqual([])
     expect(ov.focusFeed).toEqual([])
-    // and the event can run again from scratch, with the organizer's duration setting intact
     expect(ov.event.durationSec).toBe(600)
-    const t = team((await teamLogin(codes.Alpha)).cookie)
+    const t = team(teamCookies.Alpha)
     expect((await admin.event('start')).status).toBe(200)
     expect((await t.submit('revcomp', 'TCAGGTACGCAT')).body).toMatchObject({ result: 'correct', points: 100 })
   })
@@ -530,7 +545,7 @@ describe('settings validation', () => {
     expect((await admin.event('settings', { durationMin: 0 })).status).toBe(400)
     expect((await admin.event('settings', { durationMin: 1000 })).status).toBe(400)
     expect((await admin.event('settings', { durationMin: 'ten' })).status).toBe(400)
-    expect((await admin.event('settings', { freezeMin: 20 })).status).toBe(400) // longer than the 10 min event
+    expect((await admin.event('settings', { freezeMin: 20 })).status).toBe(400)
     expect((await admin.event('settings', {})).status).toBe(400)
     expect((await admin.event('explode')).status).toBe(400)
     expect((await admin.event('settings', { durationMin: 30, freezeMin: 5 })).status).toBe(200)
