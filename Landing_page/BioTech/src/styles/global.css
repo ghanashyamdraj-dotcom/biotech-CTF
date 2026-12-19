@@ -1,0 +1,303 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./theme.css";
+
+@layer base {
+  html {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    color-scheme: dark;
+    overflow-x: hidden;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    letter-spacing: 0.008em;
+  }
+
+  /* High-visibility keyboard focus indicator */
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.font-serif-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Deep obsidian-emerald atmosphere framing the 3D helix and molecular network */
+.stage-atmosphere {
+  background:
+    radial-gradient(
+      ellipse 44% 64% at 16% 52%,
+      rgba(22, 185, 145, 0.11) 0%,
+      rgba(4, 28, 24, 0.06) 44%,
+      rgba(2, 13, 12, 0) 76%
+    ),
+    radial-gradient(
+      ellipse 38% 52% at 86% 50%,
+      rgba(54, 230, 181, 0.06) 0%,
+      rgba(2, 13, 12, 0) 72%
+    ),
+    #020a09;
+}
+
+.single-viewport-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) and (min-height: 760px) {
+  .single-viewport-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* Chamfered scientific instrument panel — solid rgba without backdrop-filter over WebGL */
+.registration-frame {
+  position: relative;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(54, 230, 181, 0.42) 0%,
+    rgba(54, 230, 181, 0.16) 42%,
+    rgba(19, 169, 138, 0.24) 75%,
+    rgba(54, 230, 181, 0.4) 100%
+  );
+  clip-path: polygon(
+    18px 0,
+    calc(100% - 18px) 0,
+    100% 18px,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    18px 100%,
+    0 calc(100% - 18px),
+    0 18px
+  );
+  box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.92);
+}
+
+.registration-panel {
+  background:
+    radial-gradient(
+      circle at 0% 0%,
+      rgba(54, 230, 181, 0.05) 0%,
+      rgba(5, 24, 21, 0) 42%
+    ),
+    rgba(4, 21, 18, 0.9);
+  clip-path: polygon(
+    17px 0,
+    calc(100% - 17px) 0,
+    100% 17px,
+    100% calc(100% - 17px),
+    calc(100% - 17px) 100%,
+    17px 100%,
+    0 calc(100% - 17px),
+    0 17px
+  );
+}
+
+/* Precision hairline input */
+.bio-input {
+  background-color: rgba(2, 11, 10, 0.78);
+  border: 1px solid rgba(54, 230, 181, 0.18);
+  color: var(--text-primary);
+  transition:
+    border-color 180ms var(--ease-settle),
+    background-color 180ms var(--ease-settle),
+    box-shadow 180ms var(--ease-settle);
+}
+
+.bio-input::placeholder {
+  color: var(--text-muted);
+}
+
+.bio-input:hover:not(:disabled) {
+  border-color: rgba(54, 230, 181, 0.34);
+}
+
+.bio-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  background-color: rgba(3, 18, 16, 0.94);
+  box-shadow: 0 0 0 3px rgba(54, 230, 181, 0.14);
+}
+
+.bio-input[aria-invalid='true'] {
+  border-color: var(--error-border);
+}
+
+.bio-input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgba(242, 139, 130, 0.18);
+}
+
+/* Primary register button with subtle chamfer and restrained emerald hover glow */
+.bio-submit-btn {
+  background: linear-gradient(180deg, #42eec0 0%, #27d3a4 100%);
+  color: #021411;
+  clip-path: polygon(
+    10px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0 calc(100% - 10px),
+    0 10px
+  );
+  transition:
+    filter 180ms var(--ease-settle),
+    box-shadow 200ms var(--ease-settle),
+    transform 160ms var(--ease-settle),
+    opacity 160ms var(--ease-settle);
+}
+
+.bio-submit-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 0 28px -4px rgba(54, 230, 181, 0.45);
+}
+
+.bio-submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.96);
+}
+
+.bio-submit-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+/* Minimalist concentric dot-and-ring custom cursor (desktop fine pointers only) */
+.custom-cursor {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-settle);
+}
+
+.custom-cursor[data-visible='true'] {
+  opacity: 1;
+}
+
+.custom-cursor__pos {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.custom-cursor__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #e6fdf7;
+  box-shadow: 0 0 8px rgba(54, 230, 181, 0.55);
+  transition: transform 140ms var(--ease-settle);
+}
+
+.custom-cursor__ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid rgba(92, 232, 202, 0.46);
+  background-color: transparent;
+  box-shadow: 0 0 10px rgba(54, 230, 181, 0.14);
+  transition:
+    transform 190ms var(--ease-settle),
+    border-color 180ms var(--ease-settle),
+    box-shadow 180ms var(--ease-settle);
+}
+
+.custom-cursor[data-state='link'] .custom-cursor__ring {
+  transform: scale(1.22);
+  border-color: rgba(120, 246, 222, 0.72);
+  box-shadow: 0 0 14px rgba(54, 230, 181, 0.24);
+}
+
+.custom-cursor[data-state='button'] .custom-cursor__ring {
+  transform: scale(1.32);
+  border-color: rgba(134, 252, 228, 0.86);
+  box-shadow: 0 0 16px rgba(54, 230, 181, 0.3);
+}
+
+.custom-cursor[data-pressed='true'] .custom-cursor__dot {
+  transform: scale(0.8);
+}
+
+.custom-cursor[data-pressed='true'] .custom-cursor__ring {
+  transform: scale(0.84);
+  border-color: rgba(152, 255, 236, 0.88);
+  box-shadow: 0 0 12px rgba(54, 230, 181, 0.28);
+}
+
+.custom-cursor[data-pressed='true'][data-state='button'] .custom-cursor__ring {
+  transform: scale(1.12);
+}
+
+.custom-cursor[data-pressed='true'][data-state='link'] .custom-cursor__ring {
+  transform: scale(1.04);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .custom-cursor {
+    display: block;
+  }
+
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: none !important;
+  }
+
+  html.has-custom-cursor input[type='text'],
+  html.has-custom-cursor input[type='email'],
+  html.has-custom-cursor input[type='search'],
+  html.has-custom-cursor input[type='password'],
+  html.has-custom-cursor input[type='tel'],
+  html.has-custom-cursor input[type='url'],
+  html.has-custom-cursor input[type='number'],
+  html.has-custom-cursor textarea,
+  html.has-custom-cursor [contenteditable='true'] {
+    cursor: text !important;
+  }
+
+  html.has-custom-cursor button:disabled,
+  html.has-custom-cursor input:disabled,
+  html.has-custom-cursor fieldset:disabled * {
+    cursor: not-allowed !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .bio-submit-btn,
+  .bio-input,
+  .custom-cursor,
+  .custom-cursor__dot,
+  .custom-cursor__ring {
+    transition: none;
+  }
+}

@@ -1,0 +1,28 @@
+:root {
+  /* Core Palette — BIOTECHNOLOGY // CTF */
+  --bg-primary: #020d0c;
+  --bg-secondary: #071715;
+  --panel-surface: rgba(5, 24, 21, 0.88);
+  --panel-surface-elevated: rgba(7, 29, 25, 0.94);
+  --input-surface: rgba(2, 13, 12, 0.72);
+  --accent-primary: #36e6b5;
+  --accent-secondary: #13a98a;
+  --accent-soft: rgba(54, 230, 181, 0.12);
+  --text-primary: #e5f4f0;
+  --text-secondary: #91aaa3;
+  --text-muted: #68827b;
+  --border-subtle: rgba(54, 230, 181, 0.28);
+  --border-hairline: rgba(54, 230, 181, 0.14);
+  --border-strong: rgba(54, 230, 181, 0.56);
+  --error-text: #f28b82;
+  --error-border: rgba(242, 139, 130, 0.55);
+  --error-surface: rgba(56, 22, 22, 0.65);
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Timing */
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
