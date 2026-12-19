@@ -1,0 +1,120 @@
+:root {
+  /* Core Palette — BIOTECHNOLOGY // CTF */
+  --bg-primary: #020d0c;
+  --bg-secondary: #071715;
+  --panel-surface: rgba(5, 24, 21, 0.88);
+  --panel-surface-elevated: rgba(7, 29, 25, 0.94);
+  --input-surface: rgba(2, 13, 12, 0.72);
+  --accent-primary: #36e6b5;
+  --accent-secondary: #13a98a;
+  --accent-soft: rgba(54, 230, 181, 0.12);
+  --text-primary: #e5f4f0;
+  --text-secondary: #91aaa3;
+  --text-muted: #68827b;
+  --border-subtle: rgba(54, 230, 181, 0.28);
+  --border-hairline: rgba(54, 230, 181, 0.14);
+  --border-strong: rgba(54, 230, 181, 0.56);
+  --error-text: #f28b82;
+  --error-border: rgba(242, 139, 130, 0.55);
+  --error-surface: rgba(56, 22, 22, 0.65);
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Timing */
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Shared dot-and-ring cursor for desktop fine pointers across the full app. */
+.custom-cursor {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-settle);
+}
+
+.custom-cursor[data-visible='true'] { opacity: 1; }
+
+.custom-cursor__pos {
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.custom-cursor__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #e6fdf7;
+  box-shadow: 0 0 8px rgba(54, 230, 181, 0.55);
+  transition: transform 140ms var(--ease-settle);
+}
+
+.custom-cursor__ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid rgba(92, 232, 202, 0.46);
+  background-color: transparent;
+  box-shadow: 0 0 10px rgba(54, 230, 181, 0.14);
+  transition: transform 190ms var(--ease-settle), border-color 180ms var(--ease-settle), box-shadow 180ms var(--ease-settle);
+}
+
+.custom-cursor[data-state='link'] .custom-cursor__ring {
+  transform: scale(1.22);
+  border-color: rgba(120, 246, 222, 0.72);
+  box-shadow: 0 0 14px rgba(54, 230, 181, 0.24);
+}
+
+.custom-cursor[data-state='button'] .custom-cursor__ring {
+  transform: scale(1.42);
+  border-color: rgba(134, 252, 228, 0.96);
+  background-color: rgba(54, 230, 181, 0.09);
+  box-shadow: 0 0 22px rgba(54, 230, 181, 0.42);
+}
+
+.custom-cursor[data-state='text'] .custom-cursor__ring {
+  width: 38px;
+  height: 38px;
+  border-color: rgba(134, 252, 228, 0.86);
+  background-color: rgba(54, 230, 181, 0.07);
+  box-shadow: 0 0 18px rgba(54, 230, 181, 0.3);
+}
+
+.custom-cursor[data-pressed='true'] .custom-cursor__dot { transform: scale(0.65); }
+.custom-cursor[data-pressed='true'] .custom-cursor__ring {
+  transform: scale(0.78);
+  border-color: rgba(152, 255, 236, 1);
+  background-color: rgba(54, 230, 181, 0.16);
+  box-shadow: 0 0 24px rgba(54, 230, 181, 0.5);
+}
+.custom-cursor[data-pressed='true'][data-state='button'] .custom-cursor__ring { transform: scale(1.1); }
+.custom-cursor[data-pressed='true'][data-state='link'] .custom-cursor__ring { transform: scale(1.04); }
+
+@media (hover: hover) and (pointer: fine) {
+  .custom-cursor { display: block; }
+  html.has-custom-cursor,
+  html.has-custom-cursor * { cursor: none !important; }
+  html.has-custom-cursor input[type='text'],
+  html.has-custom-cursor input[type='email'],
+  html.has-custom-cursor input[type='search'],
+  html.has-custom-cursor input[type='password'],
+  html.has-custom-cursor input[type='tel'],
+  html.has-custom-cursor input[type='url'],
+  html.has-custom-cursor input[type='number'],
+  html.has-custom-cursor textarea,
+  html.has-custom-cursor [contenteditable='true'] { cursor: text !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .custom-cursor,
+  .custom-cursor__dot,
+  .custom-cursor__ring { transition: none; }
+}

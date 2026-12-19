@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/landing-theme.css";
 
 /* "Lab terminal" theme. System fonts only - nothing is loaded from a CDN, so college Wi-Fi filters cannot break it. */
 @theme {
