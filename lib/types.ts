@@ -83,6 +83,18 @@ export interface TeamMemberRow {
   created_at: string
 }
 
+export interface CompetitionIncidentRow {
+  id: string
+  team_id: string
+  session_id: string
+  category: 'fullscreen_exit' | 'tab_hidden' | 'window_blur' | 'viewport_resize_suspected'
+  route: string
+  signals: string[]
+  occurred_at: string
+  recovered_at: string | null
+  recovery_route: string | null
+}
+
 export interface TeamRow {
   id: string
   name: string

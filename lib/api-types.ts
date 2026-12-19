@@ -120,6 +120,7 @@ export interface AdminTeamRow {
   blur: number
   hidden: number
   lastFocusAt: string | null
+  incidents?: { id: string; category: string; route: string; occurredAt: string; recoveredAt: string | null; signals: string[] }[]
   /** challenge id -> { hint level unlocked, solved } */
   progress: Record<string, { hintLevel: number; solved: boolean }>
 }
@@ -137,6 +138,17 @@ export interface AdminOverview {
   submissions: { id: number; team: string; challengeOrder: number | null; raw: string; correct: boolean; at: string }[]
   focusFeed: { id: number; team: string; type: string; at: string }[]
   adjustments: { id: number; team: string; delta: number; reason: string; at: string }[]
+  incidents: {
+    id: string
+    teamId: string
+    team: string
+    category: string
+    route: string
+    occurredAt: string
+    recoveredAt: string | null
+    signals: string[]
+    members: { fullName: string; usn: string; isLeader: boolean }[]
+  }[]
 }
 
 export interface ApiErrorBody {

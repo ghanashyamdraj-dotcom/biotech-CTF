@@ -188,6 +188,9 @@ function sendError(res: http.ServerResponse, e: unknown) {
 }
 
 async function handleTable(pg: PGlite, meta: Meta, table: string, req: http.IncomingMessage, url: URL, res: http.ServerResponse) {
+  if (!meta.columns.has(table)) {
+    meta = await loadMeta(pg)
+  }
   if (!meta.columns.has(table)) throw new HttpError(404, { code: 'PGRST205', details: null, hint: null, message: `Could not find the table 'public.${table}' in the schema cache` })
   const method = req.method ?? 'GET'
   const prefer = String(req.headers.prefer ?? '')
@@ -299,6 +302,9 @@ async function handleTable(pg: PGlite, meta: Meta, table: string, req: http.Inco
 }
 
 async function handleRpc(pg: PGlite, meta: Meta, name: string, req: http.IncomingMessage, res: http.ServerResponse) {
+  if (!meta.functions.has(name)) {
+    meta = await loadMeta(pg)
+  }
   const fn = meta.functions.get(name)
   if (!fn) throw new HttpError(404, { code: 'PGRST202', details: null, hint: null, message: `Could not find the function public.${name} in the schema cache` })
   const body = JSON.parse((await readBody(req)) || '{}') as Record<string, unknown>
@@ -352,7 +358,6 @@ export async function startMockSupabase(options: { port?: number; dataDir?: stri
     select null, null, null, null, table_name
       from information_schema.tables
      where table_schema = 'public'
-       and table_name in ('team_members', 'team_sessions', 'team_session_audit')
      order by function_name nulls first, table_name nulls last
   `)
   const registrationFunction = registrationObjects.rows.find((row) => row.function_name === 'register_team')

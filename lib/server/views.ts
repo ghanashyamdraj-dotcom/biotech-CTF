@@ -190,12 +190,19 @@ export function buildLeaderboard(snap: Snapshot): LeaderboardPayload {
 // ---- admin ----
 
 export async function buildAdminOverview(nowMs: number = Date.now()): Promise<AdminOverview> {
-  const [snap, focus, submissions, focusFeed] = await Promise.all([
+  const [snap, focus, submissions, focusFeed, incidents, allMembers] = await Promise.all([
     loadSnapshot(nowMs),
     store.focusSummary(),
     store.recentSubmissions(80),
     store.recentFocus(60),
+    store.listCompetitionIncidents(),
+    store.listTeamMembers(),
   ])
+  const membersByTeam = new Map<string, { fullName: string; usn: string; isLeader: boolean }[]>()
+  for (const m of allMembers) {
+    if (!membersByTeam.has(m.team_id)) membersByTeam.set(m.team_id, [])
+    membersByTeam.get(m.team_id)!.push({ fullName: m.full_name, usn: m.usn, isLeader: m.is_leader })
+  }
   const challenges = allChallenges()
   const orderOf = new Map(challenges.map((c) => [c.id, c.order]))
   const nameOf = new Map(snap.teams.map((t) => [t.id, t.name]))
@@ -211,6 +218,10 @@ export async function buildAdminOverview(nowMs: number = Date.now()): Promise<Ad
       id: s.teamId,
       name: s.name,
       members: team.members,
+      registeredMembers: membersByTeam.get(s.teamId) ?? [],
+      createdAt: team.created_at,
+      sessionActive: Boolean(team.active_session_id),
+      incidents: incidents.filter((incident) => incident.team_id === s.teamId).map((incident) => ({ id: incident.id, category: incident.category, route: incident.route, occurredAt: incident.occurred_at, recoveredAt: incident.recovered_at, signals: incident.signals })),
       score: s.score,
       solves: s.solveCount,
       hintsUsed: s.hintsUsed,
@@ -251,5 +262,16 @@ export async function buildAdminOverview(nowMs: number = Date.now()): Promise<Ad
       .sort((a, b) => b.id - a.id)
       .slice(0, 30)
       .map((a) => ({ id: a.id, team: nameOf.get(a.team_id) ?? '?', delta: a.delta, reason: a.reason, at: a.created_at })),
+    incidents: incidents.slice(0, 100).map((incident) => ({
+      id: incident.id,
+      teamId: incident.team_id,
+      team: nameOf.get(incident.team_id) ?? '?',
+      category: incident.category,
+      route: incident.route,
+      occurredAt: incident.occurred_at,
+      recoveredAt: incident.recovered_at,
+      signals: incident.signals,
+      members: membersByTeam.get(incident.team_id) ?? [],
+    })),
   }
 }

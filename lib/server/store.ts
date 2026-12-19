@@ -1,6 +1,6 @@
 import 'server-only'
 import { db, unwrap } from './db'
-import type { AdjustmentRow, EventRow, EventStatus, FocusRow, HintRow, SolveRow, SubmissionRow, TeamMemberRow, TeamRow } from '@/lib/types'
+import type { AdjustmentRow, CompetitionIncidentRow, EventRow, EventStatus, FocusRow, HintRow, SolveRow, SubmissionRow, TeamMemberRow, TeamRow } from '@/lib/types'
 
 /**
  * Every database read and write the app does, in one file. Nothing here makes decisions - the rules live in
@@ -76,11 +76,11 @@ export async function registerTeam(input: {
   return String(result)
 }
 
-export async function findActiveTeamSession(tokenHash: string): Promise<{ team_id: string } | null> {
-  const rows = unwrap(await db().from('team_sessions').select('team_id,expires_at,revoked_at').eq('token_hash', tokenHash), 'find team session') as { team_id: string; expires_at: string; revoked_at: string | null }[]
+export async function findActiveTeamSession(tokenHash: string): Promise<{ team_id: string; session_id: string } | null> {
+  const rows = unwrap(await db().from('team_sessions').select('id,team_id,expires_at,revoked_at').eq('token_hash', tokenHash), 'find team session') as { id: string; team_id: string; expires_at: string; revoked_at: string | null }[]
   const row = rows[0]
   if (!row || row.revoked_at || Date.parse(row.expires_at) <= Date.now()) return null
-  return { team_id: row.team_id }
+  return { team_id: row.team_id, session_id: row.id }
 }
 
 export async function revokeTeamSession(teamId: string, action = 'force_logout'): Promise<void> {
@@ -128,6 +128,21 @@ export async function recentSubmissions(limit: number): Promise<SubmissionRow[]>
 
 export async function insertFocus(teamId: string, type: 'blur' | 'hidden'): Promise<void> {
   unwrap(await db().from('focus_events').insert({ team_id: teamId, type }), 'save focus event')
+}
+
+export async function insertCompetitionIncident(row: { teamId: string; sessionId: string; category: CompetitionIncidentRow['category']; route: string; signals: string[] }): Promise<CompetitionIncidentRow> {
+  const rows = unwrap(await db().from('competition_incidents').insert({ team_id: row.teamId, session_id: row.sessionId, category: row.category, route: row.route, signals: row.signals }).select(), 'save competition incident') as CompetitionIncidentRow[]
+  return rows[0]
+}
+
+export async function listCompetitionIncidents(teamId?: string): Promise<CompetitionIncidentRow[]> {
+  let q = db().from('competition_incidents').select('*').order('occurred_at', { ascending: false })
+  if (teamId) q = q.eq('team_id', teamId)
+  return unwrap(await q, 'read competition incidents') as CompetitionIncidentRow[]
+}
+
+export async function recoverCompetitionIncident(id: string, teamId: string, route: string): Promise<void> {
+  unwrap(await db().from('competition_incidents').update({ recovered_at: new Date().toISOString(), recovery_route: route }).eq('id', id).eq('team_id', teamId), 'recover competition incident')
 }
 
 export interface FocusSummaryRow {

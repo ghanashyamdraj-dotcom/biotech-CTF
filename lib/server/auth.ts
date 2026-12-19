@@ -7,15 +7,23 @@ import { ADMIN_COOKIE, TEAM_COOKIE, readCookie, verifySession } from './session'
 import { clearLoginFails, countLoginFails, findActiveTeamSession, getTeam, recordLoginFail } from './store'
 import { requireEnv } from './env'
 
-export async function requireTeam(req: Request): Promise<TeamRow> {
+export interface TeamAuth {
+  team: TeamRow
+  sessionId: string
+}
+
+export async function requireTeamAuth(req: Request): Promise<TeamAuth> {
   const token = readCookie(req, TEAM_COOKIE)
   if (!token) throw new ApiError(401, 'unauthorized', 'Register your team to continue.')
   const session = await findActiveTeamSession(createHash('sha256').update(token).digest('hex'))
   if (!session) throw new ApiError(401, 'session_revoked', 'This browser session is no longer active. Contact the organizer for a session reset.')
-  const id = session.team_id
-  const team = await getTeam(id)
+  const team = await getTeam(session.team_id)
   if (!team) throw new ApiError(401, 'unauthorized', 'That team no longer exists. Please contact the organizer.')
-  return team
+  return { team, sessionId: session.session_id }
+}
+
+export async function requireTeam(req: Request): Promise<TeamRow> {
+  return (await requireTeamAuth(req)).team
 }
 
 export async function requireAdmin(req: Request): Promise<void> {

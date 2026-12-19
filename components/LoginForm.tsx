@@ -1,6 +1,6 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { api } from './api'
 
 interface LoginFormProps { variant?: 'default' | 'landing' }
@@ -14,11 +14,26 @@ export function LoginForm({ variant = 'default' }: LoginFormProps) {
   const [error, setError] = useState<string | null>(null)
   const landing = variant === 'landing'
   const update = (index: number, field: keyof Member, value: string) => setMembers((current) => current.map((member, i) => (i === index ? { ...member, [field]: value } : member)))
+  const [fullscreenError, setFullscreenError] = useState(false)
+  const requestFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen()
+      return Boolean(document.fullscreenElement)
+    } catch {
+      return false
+    }
+  }, [])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setFullscreenError(false)
+    const granted = await requestFullscreen()
+    if (!granted) {
+      setFullscreenError(true)
+      setBusy(false)
+      return
+    }
     try {
       await api('/api/login', { method: 'POST', body: { name, members } })
       router.push('/play'); router.refresh()
@@ -40,6 +55,7 @@ export function LoginForm({ variant = 'default' }: LoginFormProps) {
       {members.length < 4 && <button type="button" className="btn w-full" onClick={() => setMembers((current) => [...current, { fullName: '', usn: '' }])}>+ Add member</button>}
     </div>
     <button className={landing ? 'bio-submit-btn font-mono-tech flex min-h-[50px] w-full items-center justify-center gap-2 px-6 py-3 text-xs font-semibold tracking-[0.2em]' : 'btn btn-primary w-full py-3 text-base'} disabled={busy}>{busy ? 'REGISTERING...' : 'START →'}</button>
+    {fullscreenError && <div className="border border-[#FF7A8A]/50 bg-[#FF7A8A]/10 p-3 text-center text-sm text-[#FFB0BA]" role="alert"><strong className="block font-mono tracking-[0.16em]">FULLSCREEN REQUIRED</strong><span>You must approve fullscreen access to participate in this competition.</span><button type="button" className="mt-2 underline" onClick={() => void requestFullscreen().then((granted) => setFullscreenError(!granted))}>RETRY FULLSCREEN</button></div>}
     <p role="alert" aria-live="polite" className={`min-h-[1.5rem] text-center font-mono text-sm ${error ? 'text-danger' : 'text-transparent'}`}>{error ?? '.'}</p>
   </form>
 }
