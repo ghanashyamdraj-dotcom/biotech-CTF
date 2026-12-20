@@ -16,6 +16,36 @@
   text-transform: uppercase;
 }
 
+@font-face {
+  font-family: 'Avengeance';
+  src: url('/fonts/avengeance/Avengeance-HeroicAvenger.otf') format('opentype'),
+       url('/fonts/avengeance/Avengeance-HeroicAvenger.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-avengeance {
+  font-family: 'Avengeance', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@font-face {
+  font-family: 'Rostex';
+  src: url('/fonts/rostex/Rostex-Regular.otf') format('opentype'),
+       url('/fonts/rostex/Rostex-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-rostex {
+  font-family: 'Rostex', sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
 /* "Lab terminal" theme. System fonts only - nothing is loaded from a CDN, so college Wi-Fi filters cannot break it. */
 @theme {
   --color-bg: #04090b;
