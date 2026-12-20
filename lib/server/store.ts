@@ -132,7 +132,41 @@ export async function insertFocus(teamId: string, type: 'blur' | 'hidden'): Prom
 
 export async function insertCompetitionIncident(row: { teamId: string; sessionId: string; category: CompetitionIncidentRow['category']; route: string; signals: string[] }): Promise<CompetitionIncidentRow> {
   const rows = unwrap(await db().from('competition_incidents').insert({ team_id: row.teamId, session_id: row.sessionId, category: row.category, route: row.route, signals: row.signals }).select(), 'save competition incident') as CompetitionIncidentRow[]
-  return rows[0]
+  const incident = rows[0]
+  try {
+    await db().from('team_emergency_flags').upsert({
+      team_id: row.teamId,
+      is_active: true,
+      cleared_at: null,
+      cleared_by_admin_id: null,
+    }, { onConflict: 'team_id' })
+  } catch {
+    // graceful fallback
+  }
+  return incident
+}
+
+export async function clearTeamEmergencyFlag(teamId: string): Promise<void> {
+  try {
+    unwrap(await db().from('team_emergency_flags').upsert({
+      team_id: teamId,
+      is_active: false,
+      cleared_at: new Date().toISOString(),
+      cleared_by_admin_id: 'organizer',
+    }, { onConflict: 'team_id' }), 'clear team emergency flag')
+  } catch {
+    // graceful fallback
+  }
+}
+
+export async function listTeamEmergencyFlags(): Promise<{ team_id: string; is_active: boolean; created_at: string; cleared_at: string | null }[]> {
+  try {
+    const res = await db().from('team_emergency_flags').select('*')
+    if (res.error) return []
+    return (res.data ?? []) as any
+  } catch {
+    return []
+  }
 }
 
 export async function listCompetitionIncidents(teamId?: string): Promise<CompetitionIncidentRow[]> {

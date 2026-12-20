@@ -190,19 +190,21 @@ export function buildLeaderboard(snap: Snapshot): LeaderboardPayload {
 // ---- admin ----
 
 export async function buildAdminOverview(nowMs: number = Date.now()): Promise<AdminOverview> {
-  const [snap, focus, submissions, focusFeed, incidents, allMembers] = await Promise.all([
+  const [snap, focus, submissions, focusFeed, incidents, allMembers, emergencyFlags] = await Promise.all([
     loadSnapshot(nowMs),
     store.focusSummary(),
     store.recentSubmissions(80),
     store.recentFocus(60),
     store.listCompetitionIncidents(),
     store.listTeamMembers(),
+    store.listTeamEmergencyFlags(),
   ])
   const membersByTeam = new Map<string, { fullName: string; usn: string; isLeader: boolean }[]>()
   for (const m of allMembers) {
     if (!membersByTeam.has(m.team_id)) membersByTeam.set(m.team_id, [])
     membersByTeam.get(m.team_id)!.push({ fullName: m.full_name, usn: m.usn, isLeader: m.is_leader })
   }
+  const flagsMap = new Map(emergencyFlags.map((f) => [f.team_id, f]))
   const challenges = allChallenges()
   const orderOf = new Map(challenges.map((c) => [c.id, c.order]))
   const nameOf = new Map(snap.teams.map((t) => [t.id, t.name]))
@@ -214,6 +216,7 @@ export async function buildAdminOverview(nowMs: number = Date.now()): Promise<Ad
     const team = teamOf.get(s.teamId)!
     const levels = hintLevels(snap.hints, s.teamId)
     const f = focusOf.get(s.teamId)
+    const flag = flagsMap.get(s.teamId)
     return {
       id: s.teamId,
       name: s.name,
@@ -221,6 +224,9 @@ export async function buildAdminOverview(nowMs: number = Date.now()): Promise<Ad
       registeredMembers: membersByTeam.get(s.teamId) ?? [],
       createdAt: team.created_at,
       sessionActive: Boolean(team.active_session_id),
+      emergencyFlag: Boolean(flag?.is_active),
+      emergencyFlagCreatedAt: flag?.created_at ?? null,
+      emergencyFlagClearedAt: flag?.cleared_at ?? null,
       incidents: incidents.filter((incident) => incident.team_id === s.teamId).map((incident) => ({ id: incident.id, category: incident.category, route: incident.route, occurredAt: incident.occurred_at, recoveredAt: incident.recovered_at, signals: incident.signals })),
       score: s.score,
       solves: s.solveCount,

@@ -109,6 +109,9 @@ export interface AdminTeamRow {
   registeredMembers?: { fullName: string; usn: string; isLeader: boolean }[]
   createdAt?: string
   sessionActive?: boolean
+  emergencyFlag?: boolean
+  emergencyFlagCreatedAt?: string | null
+  emergencyFlagClearedAt?: string | null
   score: number
   solves: number
   hintsUsed: number

@@ -1,6 +1,21 @@
 @import "tailwindcss";
 @import "../components/landing-theme.css";
 
+@font-face {
+  font-family: 'Aqua';
+  src: url('/fonts/Aqua.woff2') format('woff2'),
+       url('/fonts/Aqua.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-aqua {
+  font-family: 'Aqua', 'Aqua Grotesque', 'Syncopate', sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
 /* "Lab terminal" theme. System fonts only - nothing is loaded from a CDN, so college Wi-Fi filters cannot break it. */
 @theme {
   --color-bg: #04090b;

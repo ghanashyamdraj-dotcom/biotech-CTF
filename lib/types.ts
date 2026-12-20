@@ -95,6 +95,14 @@ export interface CompetitionIncidentRow {
   recovery_route: string | null
 }
 
+export interface TeamEmergencyFlagRow {
+  team_id: string
+  is_active: boolean
+  created_at: string
+  cleared_at: string | null
+  cleared_by_admin_id: string | null
+}
+
 export interface TeamRow {
   id: string
   name: string

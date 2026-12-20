@@ -10,13 +10,39 @@ interface Props {
   refresh: () => void
 }
 
-function RegistrationDetails({ teamId }: { teamId: string }) {
+function RegistrationDetails({ teamId, emergencyFlag, flagCreatedAt, incidents }: { teamId: string; emergencyFlag?: boolean; flagCreatedAt?: string | null; incidents?: { id: string; category: string; route: string; occurredAt: string; recoveredAt: string | null; signals: string[] }[] }) {
   const [members, setMembers] = useState<{ fullName: string; usn: string; isLeader: boolean }[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => { api<{ teams: { id: string; members: { fullName: string; usn: string; isLeader: boolean }[] }[] }>('/api/admin/teams').then((result) => setMembers(result.teams.find((team) => team.id === teamId)?.members ?? [])).catch((err) => setError(err instanceof Error ? err.message : 'Could not load member details.')) }, [teamId])
   if (error) return <p className="mt-2 text-xs text-danger">{error}</p>
   if (!members) return <p className="mt-2 text-xs text-dim">Loading registered members…</p>
-  return <ul className="mt-2 space-y-1 text-xs text-dim">{members.map((member) => <li key={member.usn}>{member.isLeader ? '★ ' : ''}{member.fullName} · <span className="font-mono text-cyan">{member.usn}</span></li>)}</ul>
+  return (
+    <div className="mt-2 space-y-2 text-xs text-dim">
+      <ul className="space-y-1">
+        {members.map((member) => (
+          <li key={member.usn}>
+            {member.isLeader ? '★ ' : ''}{member.fullName} · <span className="font-mono text-cyan">{member.usn}</span>
+          </li>
+        ))}
+      </ul>
+      {emergencyFlag && (
+        <div className="rounded border border-danger/40 bg-danger/10 p-2 text-danger">
+          <strong>🔴 Active Emergency Flag</strong> {flagCreatedAt ? `(Since ${new Date(flagCreatedAt).toLocaleTimeString()})` : ''}
+        </div>
+      )}
+      {incidents && incidents.length > 0 && (
+        <div className="space-y-1">
+          <p className="font-bold text-accent">Incident History:</p>
+          {incidents.map((inc) => (
+            <div key={inc.id} className="rounded bg-bg2 p-1.5 flex items-center justify-between">
+              <span>{inc.category} · {new Date(inc.occurredAt).toLocaleTimeString()}</span>
+              <span className={inc.recoveredAt ? 'text-accent' : 'text-amber'}>{inc.recoveredAt ? 'Recovered' : 'Unresolved'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString() : '-')
@@ -100,8 +126,17 @@ export function TeamsTab({ data, refresh }: Props) {
                 <tr key={t.id}>
                   <td className="font-mono text-dim">{t.rank}</td>
                   <td>
-                    <button className="text-left font-bold hover:text-accent" onClick={() => setExpandedTeam(expandedTeam === t.id ? null : t.id)}>{t.name}</button>
-                    {expandedTeam === t.id ? <RegistrationDetails teamId={t.id} /> : <div className="text-xs text-dim">{t.members.length} registered member{t.members.length === 1 ? '' : 's'} · click to inspect</div>}
+                    <div className="flex items-center gap-2">
+                      <button className="text-left font-bold hover:text-accent" onClick={() => setExpandedTeam(expandedTeam === t.id ? null : t.id)}>{t.name}</button>
+                      {t.emergencyFlag && (
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full bg-[#FF5C70] shadow-[0_0_8px_rgba(255,92,112,0.8)] animate-pulse flex-shrink-0"
+                          title="EMERGENCY FLAG — ORGANIZER ACTION REQUIRED"
+                          aria-label="EMERGENCY FLAG — ORGANIZER ACTION REQUIRED"
+                        />
+                      )}
+                    </div>
+                    {expandedTeam === t.id ? <RegistrationDetails teamId={t.id} emergencyFlag={t.emergencyFlag} flagCreatedAt={t.emergencyFlagCreatedAt} incidents={t.incidents} /> : <div className="text-xs text-dim">{t.members.length} registered member{t.members.length === 1 ? '' : 's'} {t.emergencyFlag ? '· 🔴 Flagged' : ''} · click to inspect</div>}
                   </td>
                   <td className="font-mono text-sm text-cyan">{t.members.length}</td>
                   <td className="text-right font-mono text-lg font-bold text-accent">{t.score}</td>
@@ -128,6 +163,17 @@ export function TeamsTab({ data, refresh }: Props) {
                     <button className="btn btn-sm" onClick={() => setTeamId(t.id)}>
                       Adjust
                     </button>{' '}
+                    {t.emergencyFlag && (
+                      <button
+                        className="btn btn-sm btn-danger"
+                        onClick={async () => {
+                          const ok = await ask({ title: `Clear emergency flag for ${t.name}?`, body: 'The red emergency indicator will be removed. Incident history remains intact.', confirmLabel: 'Clear flag', danger: false })
+                          if (ok) void remove.run(() => api('/api/admin/teams/flag', { method: 'POST', body: { id: t.id } }), `Cleared emergency flag for ${t.name}.`)
+                        }}
+                      >
+                        Clear flag
+                      </button>
+                    )}{' '}
                     <button
                       className="btn btn-sm"
                       onClick={async () => {
