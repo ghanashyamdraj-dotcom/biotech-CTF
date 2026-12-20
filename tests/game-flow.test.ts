@@ -106,7 +106,7 @@ describe('submitAnswerFlow', () => {
       p_percents: [100, 85, 50, 10],
       p_elapsed_sec: 300, // 5 minutes into the event
       p_cooldown_sec: 5,
-      p_max_wrong: 3, // this challenge sets its own strict limit
+      p_max_wrong: 5, // this challenge sets its own limit
     })
     expect(submitCalls[1]).toMatchObject({ p_correct: true })
   })

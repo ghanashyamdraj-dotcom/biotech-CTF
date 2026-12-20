@@ -89,7 +89,7 @@ describe('what a browser may see (public challenge payloads)', () => {
     const d = toDetail(challenges[1])
     expect(d.story).toBe(asText(challenges[1].story))
     expect(d.data).toBe(asText(challenges[1].data!))
-    expect(d.maxWrongAttempts).toBe(3) // set per challenge in content/challenges.ts
+    expect(d.maxWrongAttempts).toBe(5) // set per challenge in content/challenges.ts
     expect(Object.keys(d).sort()).toEqual([
       'data', 'difficulty', 'domain', 'files', 'formatHint', 'hasStageTwo', 'id', 'image', 'match', 'maxWrongAttempts', 'order',
       'points', 'referenceContent', 'referenceTitle', 'story', 'title',
@@ -113,9 +113,9 @@ describe('what a browser may see (public challenge payloads)', () => {
     const inheritance = toDetail(challenges.find((c) => c.id === 'inheritance')!)
     expect(inheritance.image).toMatch(/^\/pedigrees\//)
     expect(inheritance.data).toBeNull()
-    expect(inheritance.referenceTitle).toBe('Inheritance guide & disease database')
-    expect(inheritance.referenceContent).toContain('01  Cystic fibrosis [AR]')
-    expect(inheritance.referenceContent).toContain('10  Leber hereditary optic neuropathy [MITO]')
+    expect(inheritance.referenceTitle).toBe('Inheritance guide & disease examples')
+    expect(inheritance.referenceContent).toContain('01  Cystic fibrosis - Autosomal recessive (AR)')
+    expect(inheritance.referenceContent).toContain('10  Prader-Willi syndrome - Genomic imprinting (IMPRINT)')
     const protein = toDetail(challenges.find((c) => c.id === 'protein-message')!)
     expect(protein.referenceTitle).toBe('Standard genetic code')
     expect(protein.referenceContent).toContain('UUU F')

@@ -57,7 +57,7 @@ export const reserveChallenge: Challenge = {
   ],
   match: "text",
   answers: ["FLAG{R1_J_R2_B_R3_H_R4_F_R5_D}", "R1_J_R2_B_R3_H_R4_F_R5_D"],
-  maxWrongAttempts: 3,
+  maxWrongAttempts: 5,
   hints: [
     "Read each request carefully and decide what kind of data it asks for: raw reads, a 3-D structure, an annotated nucleotide record, a pathway map, or a protein annotation.",
     "Match the type of data to the database that stores exactly that. Every fictional entry is a near miss of a real one (for example 'assembled only', 'predicted only', 'names only'), so read the descriptions to the end.",

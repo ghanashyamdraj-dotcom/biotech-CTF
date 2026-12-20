@@ -1,0 +1,60 @@
+--- a/tests/content-answers.test.ts
++++ b/tests/content-answers.test.ts
+@@ -274,36 +274,38 @@
+     })
+   })
+ 
+-  describe('8. The Inheritance Investigation - pedigree image and unique disease', () => {
+-    it('has exactly ten disease choices, including inheritance classifications', () => {
++  describe('8. The Inheritance Investigation - inheritance patterns and pedigrees', () => {
++    it('has ten disease examples with clear inheritance classifications', () => {
+       const c = get('inheritance')
+       const entries = (c.referenceContent ?? '').split('\n').filter((l) => /^\d{2}\s{2}/.test(l))
+       expect(entries).toHaveLength(10)
+-      expect(entries.every((l) => /\[(AD|AR|XLR|MITO)\]/.test(l))).toBe(true)
+-    })
+-
+-    it('every variant has an actual pedigree image and one unambiguous disease answer', () => {
++      expect(entries.every((l) => / - .+ \((AD|AR|XLR|XLD|Y-linked|MITO|IMPRINT)\)$/.test(l))).toBe(true)
++    })
++
++    it('every variant has a completed pedigree and one inheritance-pattern answer', () => {
+       const expected = [
+-        ['DUCHENNE_MUSCULAR_DYSTROPHY', /progressive muscle weakness/i, 'DMD'],
+-        ['SICKLE_CELL_DISEASE', /sickle-shaped red blood cells/i, 'HBB'],
+-        ['NEUROFIBROMATOSIS_TYPE_1', /café-au-lait spots/i, 'NF1'],
+-        ['PHENYLKETONURIA', /elevated phenylalanine/i, 'PAH'],
+-        ['G6PD_DEFICIENCY', /red-cell breakdown/i, 'G6PD'],
++        ['X_LINKED_RECESSIVE', true],
++        ['AUTOSOMAL_RECESSIVE', true],
++        ['AUTOSOMAL_DOMINANT', false],
++        ['X_LINKED_DOMINANT', false],
++        ['Y_LINKED', false],
+       ] as const
+       eachVersion('inheritance', (c, version) => {
+-        const [name, clue, gene] = expected[version - 1]
++        const [pattern, hasCarriers] = expected[version - 1]
+         expect(c.image).toBe(`/pedigrees/inheritance-v${version}.svg`)
+         expect(fs.existsSync(path.join(process.cwd(), 'public', c.image!))).toBe(true)
+         const svg = fs.readFileSync(path.join(process.cwd(), 'public', c.image!), 'utf8')
+         expect(svg).toContain('<svg')
+         expect(svg).toContain('II-3')
+-        expect(story(c)).toMatch(clue)
+-        expect(c.answers[0]).toBe(flag(name))
+-        const matches = (c.referenceContent ?? '').split('\n').filter((line) => line.includes(gene))
+-        expect(matches).toHaveLength(1)
+-        expect(c.hints[2]).toContain(flag(name))
+-        expect(checkAnswer(c, flag(name))).toBe(true)
+-        expect(checkAnswer(c, flag(`${name}_25%`))).toBe(false)
++        expect(svg).toContain('II-4')
++        expect(svg).not.toMatch(/next child|diamond/i)
++        if (hasCarriers) expect(svg).toContain('class="carrier"')
++        expect(story(c)).toContain('inheritance pattern')
++        expect(story(c)).not.toMatch(/clinical clue|symptom|weakness|painful|café-au-lait/i)
++        expect(c.answers[0]).toBe(flag(pattern))
++        expect(c.hints[2]).toContain(flag(pattern))
++        expect(checkAnswer(c, flag(pattern))).toBe(true)
++        expect(checkAnswer(c, flag(`${pattern}_25%`))).toBe(false)
+       })
+     })
+   })

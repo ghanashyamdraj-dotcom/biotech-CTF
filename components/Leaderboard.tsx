@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { LeaderboardPayload } from '@/lib/api-types'
 import { mmss } from '@/lib/format'
@@ -36,7 +37,12 @@ export function Leaderboard() {
     >
       <header className="flex items-center gap-6 pb-2">
         <div className="min-w-0">
-          <p className="font-mono text-[0.72rem] uppercase tracking-[0.3em] text-dim">Breach at Lab 7</p>
+          <div className="flex items-center gap-3">
+            <p className="font-mono text-[0.72rem] uppercase tracking-[0.3em] text-dim">Breach at Lab 7</p>
+            <Link href="/play" className="btn btn-sm">
+              BACK TO FLAGS
+            </Link>
+          </div>
           <h1 className="glow font-mono text-[clamp(1.6rem,4.2vh,3rem)] font-black uppercase leading-none text-accent">Live standings</h1>
         </div>
 

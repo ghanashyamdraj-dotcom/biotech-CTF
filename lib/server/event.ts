@@ -34,6 +34,8 @@ export async function applyEventAction(input: Record<string, unknown>, nowMs: nu
       return change('end', ['running', 'paused'], { status: 'ended', ended_at: iso, paused_at: ev.paused_at ?? iso })
     case 'reopen':
       return change('reopen', ['ended'], { status: 'running', ended_at: null, paused_at: null, total_paused_sec: ev.total_paused_sec + stoppedFor })
+    case 'reset-timer':
+      return change('reset-timer', ['not_started', 'running', 'paused', 'ended'], { status: 'not_started', started_at: null, paused_at: null, total_paused_sec: 0, ended_at: null })
     case 'settings': {
       const patch: Partial<EventRow> = {}
       const durationMin = input.durationMin

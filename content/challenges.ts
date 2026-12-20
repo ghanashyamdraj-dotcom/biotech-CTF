@@ -57,23 +57,28 @@ const CODON_TABLE = [
 
 /** The simplified inheritance guide and ten-disease database used in question 8. */
 const INHERITANCE_GUIDE = [
-  "AD  AUTOSOMAL DOMINANT: one altered copy can cause the condition. An affected heterozygous parent and an unaffected parent give each child a 50% chance.",
-  "AR  AUTOSOMAL RECESSIVE: two altered copies are needed. Two carrier parents give each child a 25% chance of being affected.",
-  "XLR X-LINKED RECESSIVE: the gene is on the X chromosome. A carrier mother and unaffected father give each son a 50% chance of being affected; daughters are not affected in this cross.",
-  "MITO MITOCHONDRIAL: mitochondrial variants are passed through the mother. An affected father does not pass the variant to children.",
-  "Pedigree symbols: square = male; circle = female; filled = affected; half-filled = unaffected carrier; empty = tested unaffected; diamond = child whose sex is not yet known.",
+  "Autosomal = the gene is on a non-sex chromosome. These patterns can affect males and females, and an autosomal allele can pass from a father to a son.",
+  "Dominant = one altered copy of a gene is enough for the trait to appear. Recessive = two altered copies are needed; a person with one altered copy is usually an unaffected carrier.",
+  "AD  AUTOSOMAL DOMINANT: affected people often appear in successive generations. Males and females can be affected, and father-to-son transmission is possible.",
+  "AR  AUTOSOMAL RECESSIVE: two carrier parents can have an affected child. The child can be either male or female. Half-filled symbols show carriers.",
+  "XLR X-LINKED RECESSIVE: the gene is on the X chromosome. A carrier mother can have affected sons; daughters may be carriers. Fathers do not pass their X chromosome to sons.",
+  "XLD X-LINKED DOMINANT: one altered copy on the X chromosome is enough. An affected father passes his X chromosome to every daughter and his Y chromosome to every son.",
+  "Y-LINKED: the gene is on the Y chromosome. Only males inherit it, and an affected father passes it to all his sons, not his daughters.",
+  "MITOCHONDRIAL: mitochondrial DNA is usually passed from the mother to all her children. An affected father does not pass mitochondrial DNA to his children.",
+  "GENOMIC IMPRINTING: for some genes, only one parent's copy is active. The parent from whom the altered copy is inherited therefore matters.",
+  "Pedigree symbols: square = male; circle = female; filled = affected; half-filled = unaffected carrier; empty = unaffected non-carrier. A horizontal line joins parents; a vertical line connects parents to their children."
 ]
 const DISEASE_DATABASE = [
-  "01  Cystic fibrosis [AR] — CFTR; thick mucus and recurrent lung infections",
-  "02  Sickle cell disease [AR] — HBB; sickle-shaped red cells and painful crises",
-  "03  Tay-Sachs disease [AR] — HEXA; progressive neurological deterioration",
-  "04  Phenylketonuria [AR] — PAH; elevated phenylalanine if untreated",
-  "05  Duchenne muscular dystrophy [XLR] — DMD; progressive childhood muscle weakness",
-  "06  Hemophilia A [XLR] — F8; reduced clotting factor VIII and prolonged bleeding",
-  "07  G6PD deficiency [XLR] — G6PD; red-cell breakdown after oxidative stress, including some foods or medicines",
-  "08  Huntington disease [AD] — HTT; adult-onset movement and cognitive changes",
-  "09  Neurofibromatosis type 1 [AD] — NF1; café-au-lait spots and neurofibromas",
-  "10  Leber hereditary optic neuropathy [MITO] — mtDNA; central vision loss",
+  "01  Cystic fibrosis - Autosomal recessive (AR)",
+  "02  Sickle cell disease - Autosomal recessive (AR)",
+  "03  Huntington disease - Autosomal dominant (AD)",
+  "04  Neurofibromatosis type 1 - Autosomal dominant (AD)",
+  "05  Duchenne muscular dystrophy - X-linked recessive (XLR)",
+  "06  Hemophilia A - X-linked recessive (XLR)",
+  "07  X-linked hypophosphatemia - X-linked dominant (XLD)",
+  "08  Y-linked spermatogenic failure (AZF-region deletion) - Y-linked inheritance (Y-linked)",
+  "09  Leber hereditary optic neuropathy - Mitochondrial inheritance (MITO)",
+  "10  Prader-Willi syndrome - Genomic imprinting (IMPRINT)"
 ]
 
 export const challenges: Challenge[] = [
@@ -103,7 +108,7 @@ export const challenges: Challenge[] = [
     "The mRNA sequence is `AUGCCGAUUGCAGU`. Submit `FLAG{AUGCCGAUUGCAGU}`."
   ],
   "match": "sequence",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -196,7 +201,7 @@ export const challenges: Challenge[] = [
     "The exact sites begin at positions 17, 37, 71, 81, 103, 110, 118. There are 7 cuts. Submit `FLAG{7}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -286,7 +291,7 @@ export const challenges: Challenge[] = [
     "The translated one-letter sequence is `PEPTIDES`. Submit `FLAG{PEPTIDES}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -393,7 +398,7 @@ export const challenges: Challenge[] = [
     "The state after each input is `0001011101`. Submit `FLAG{0001011101}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -488,7 +493,9 @@ export const challenges: Challenge[] = [
     "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
     "",
     "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
-    "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+    "**Exposed attack rate** = attack rate among people who ate the dish.",
+    "**Unexposed attack rate** = attack rate among people who did not eat the dish.",
+    "**Relative risk (RR)** = exposed attack rate ÷ unexposed attack rate.",
     "",
     "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
   ],
@@ -521,7 +528,7 @@ export const challenges: Challenge[] = [
     "The highest relative risk is for **NACHOS**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{NACHOS_3.0}`. Other dish RRs: BURGER 1.7, CAKE 1.4, RICE 1.0, TEA 0.5."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "story": [
@@ -530,7 +537,9 @@ export const challenges: Challenge[] = [
         "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
         "",
         "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
-        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "**Exposed attack rate** = attack rate among people who ate the dish.",
+    "**Unexposed attack rate** = attack rate among people who did not eat the dish.",
+    "**Relative risk (RR)** = exposed attack rate ÷ unexposed attack rate.",
         "",
         "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
       ],
@@ -570,7 +579,9 @@ export const challenges: Challenge[] = [
         "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
         "",
         "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
-        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "**Exposed attack rate** = attack rate among people who ate the dish.",
+    "**Unexposed attack rate** = attack rate among people who did not eat the dish.",
+    "**Relative risk (RR)** = exposed attack rate ÷ unexposed attack rate.",
         "",
         "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
       ],
@@ -610,7 +621,9 @@ export const challenges: Challenge[] = [
         "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
         "",
         "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
-        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "**Exposed attack rate** = attack rate among people who ate the dish.",
+    "**Unexposed attack rate** = attack rate among people who did not eat the dish.",
+    "**Relative risk (RR)** = exposed attack rate ÷ unexposed attack rate.",
         "",
         "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
       ],
@@ -650,7 +663,9 @@ export const challenges: Challenge[] = [
         "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
         "",
         "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
-        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "**Exposed attack rate** = attack rate among people who ate the dish.",
+    "**Unexposed attack rate** = attack rate among people who did not eat the dish.",
+    "**Relative risk (RR)** = exposed attack rate ÷ unexposed attack rate.",
         "",
         "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
       ],
@@ -720,7 +735,7 @@ export const challenges: Challenge[] = [
     "The unique order is `S3 → S6 → S1 → S5 → S4 → S2`. Submit `FLAG{S3_S6_S1_S5_S4_S2}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -844,7 +859,7 @@ export const challenges: Challenge[] = [
     "Stages A–E give beta-galactosidase states `01001`. Submit `FLAG{01001}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -937,105 +952,73 @@ export const challenges: Challenge[] = [
   "difficulty": "Hard",
   "points": 350,
   "story": [
-    "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+    "Use the pedigree and inheritance guide to identify how the trait passes through the family. The ten-disease list gives examples of inheritance patterns; several diseases can share the same pattern, so identify the **inheritance pattern**, not a disease name.",
     "",
-    "**Clinical clue:** Affected boys develop progressive muscle weakness in early childhood and may have difficulty climbing stairs.",
+    "**What to look for:** who is affected, who may be a carrier, the sex of each person, and whether the trait passes from father to son or from mother to children.",
     "",
-    "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+    "**Flag format:** `FLAG{INHERITANCE_PATTERN}` - submit the pattern name with underscores between words."
   ],
-  "referenceTitle": "Inheritance guide & disease database",
+  "referenceTitle": "Inheritance guide & disease examples",
   "referenceContent": [...INHERITANCE_GUIDE, "", ...DISEASE_DATABASE].join("\n"),
   "image": "/pedigrees/inheritance-v1.svg",
   "answers": [
-    "FLAG{DUCHENNE_MUSCULAR_DYSTROPHY}",
-    "DUCHENNE_MUSCULAR_DYSTROPHY"
+    "FLAG{X_LINKED_RECESSIVE}",
+    "X_LINKED_RECESSIVE"
   ],
   "hints": [
-    "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
-    "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
-    "The disease matching both the pedigree and clinical clue is **DUCHENNE MUSCULAR DYSTROPHY**. Submit `FLAG{DUCHENNE_MUSCULAR_DYSTROPHY}`."
+    "Start with the parents. The mother is half-filled (a carrier) and the father is unaffected. Track which children are affected and which daughters are carriers.",
+    "A carrier mother can pass an altered X chromosome to a son. An affected father passes his Y chromosome, not his X, to his sons.",
+    "The inheritance pattern is **X-LINKED RECESSIVE**. Submit `FLAG{X_LINKED_RECESSIVE}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
-      "story": [
-        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
-        "",
-        "**Clinical clue:** The disorder causes sickle-shaped red blood cells and recurrent painful episodes.",
-        "",
-        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
-      ],
-      
       "image": "/pedigrees/inheritance-v2.svg",
       "answers": [
-        "FLAG{SICKLE_CELL_DISEASE}",
-        "SICKLE_CELL_DISEASE"
+        "FLAG{AUTOSOMAL_RECESSIVE}",
+        "AUTOSOMAL_RECESSIVE"
       ],
       "hints": [
-        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
-        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
-        "The disease matching both the pedigree and clinical clue is **SICKLE CELL DISEASE**. Submit `FLAG{SICKLE_CELL_DISEASE}`."
+        "Both parents are half-filled carriers. Check whether the affected children can be either male or female.",
+        "For an autosomal recessive pattern, a child must inherit one altered copy from each parent. Two carrier parents can have an affected son or daughter.",
+        "The inheritance pattern is **AUTOSOMAL RECESSIVE**. Submit `FLAG{AUTOSOMAL_RECESSIVE}`."
       ]
     },
     {
-      "story": [
-        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
-        "",
-        "**Clinical clue:** The patient has café-au-lait spots and multiple neurofibromas.",
-        "",
-        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
-      ],
-      
       "image": "/pedigrees/inheritance-v3.svg",
       "answers": [
-        "FLAG{NEUROFIBROMATOSIS_TYPE_1}",
-        "NEUROFIBROMATOSIS_TYPE_1"
+        "FLAG{AUTOSOMAL_DOMINANT}",
+        "AUTOSOMAL_DOMINANT"
       ],
       "hints": [
-        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
-        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
-        "The disease matching both the pedigree and clinical clue is **NEUROFIBROMATOSIS TYPE 1**. Submit `FLAG{NEUROFIBROMATOSIS_TYPE_1}`."
+        "The affected parent is the father. Look at whether both sons and daughters can show the trait.",
+        "The father passes the trait to a son as well as to a daughter. Father-to-son transmission is possible for autosomal inheritance, and one altered copy is enough for a dominant pattern.",
+        "The inheritance pattern is **AUTOSOMAL DOMINANT**. Submit `FLAG{AUTOSOMAL_DOMINANT}`."
       ]
     },
     {
-      "story": [
-        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
-        "",
-        "**Clinical clue:** The patient has elevated phenylalanine because phenylalanine hydroxylase activity is deficient.",
-        "",
-        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
-      ],
-      
       "image": "/pedigrees/inheritance-v4.svg",
       "answers": [
-        "FLAG{PHENYLKETONURIA}",
-        "PHENYLKETONURIA"
+        "FLAG{X_LINKED_DOMINANT}",
+        "X_LINKED_DOMINANT"
       ],
       "hints": [
-        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
-        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
-        "The disease matching both the pedigree and clinical clue is **PHENYLKETONURIA**. Submit `FLAG{PHENYLKETONURIA}`."
+        "Compare the affected father's status with the status of each son and daughter.",
+        "A father passes his X chromosome to every daughter and his Y chromosome to every son. One altered copy on the X chromosome is enough for a dominant pattern.",
+        "The inheritance pattern is **X-LINKED DOMINANT**. Submit `FLAG{X_LINKED_DOMINANT}`."
       ]
     },
     {
-      "story": [
-        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
-        "",
-        "**Clinical clue:** Affected boys can develop episodes of red-cell breakdown after exposure to oxidative stress, including fava beans.",
-        "",
-        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
-      ],
-      
       "image": "/pedigrees/inheritance-v5.svg",
       "answers": [
-        "FLAG{G6PD_DEFICIENCY}",
-        "G6PD_DEFICIENCY"
+        "FLAG{Y_LINKED}",
+        "Y_LINKED"
       ],
       "hints": [
-        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
-        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
-        "The disease matching both the pedigree and clinical clue is **G6PD DEFICIENCY**. Submit `FLAG{G6PD_DEFICIENCY}`."
+        "Compare the sexes of the affected children. Check whether any daughters inherit the trait.",
+        "A father passes his Y chromosome to his sons. Daughters receive his X chromosome, not his Y chromosome.",
+        "The inheritance pattern is **Y-LINKED**. Submit `FLAG{Y_LINKED}`."
       ]
     }
   ]
@@ -1051,7 +1034,7 @@ export const challenges: Challenge[] = [
   "story": [
     "A researcher has six possible PCR primers, each 20 nucleotides long. Screen the candidates in two stages.",
     "",
-    "**Stage 1:** Calculate the GC content of each primer and submit the three qualifying IDs in ascending order, separated by underscores (IDs only, no FLAG wrapper). A correct submission unlocks Stage 2.",
+    "**Stage 1:** Calculate the GC content of each primer. A primer qualifies only if its GC content is between **40% and 60%, inclusive**. Submit the three qualifying IDs in ascending order, separated by underscores (IDs only, no FLAG wrapper). A correct submission unlocks Stage 2.",
     "",
     "**Stage 2:** Use the target and melting-temperature rule revealed after Stage 1 to identify the primer that can bind and calculate its Tm.",
     "",
@@ -1081,7 +1064,7 @@ export const challenges: Challenge[] = [
     "Stage 1 accepts `S1_S3_S6`. Stage 2: the matching primer is `S6` and its Tm is `60°C`. Submit `FLAG{S6_60}`."
   ],
   "match": "text",
-  "maxWrongAttempts": 3,
+  "maxWrongAttempts": 5,
   "variants": [
     {
       "data": [
@@ -1238,7 +1221,7 @@ export const challenges: Challenge[] = [
       "X cuts after positions 10 and 60 and Y cuts after position 40. Reading six bases from each of those positions gives **CCCGGG** at both X sites and **AGATCT** at the Y site. The flag is `FLAG{CCCGGG_AGATCT}`.",
     ],
     match: "text",
-    maxWrongAttempts: 3,
+    maxWrongAttempts: 5,
     // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
     variants: [
       {

@@ -41,7 +41,7 @@ function envInt(name: string, fallback: number, min: number): number {
 export const WRONG_COOLDOWN_SEC = envInt('WRONG_COOLDOWN_SEC', 5, 0)
 
 /** Wrong answers allowed per challenge per team. (env MAX_WRONG_ATTEMPTS) */
-export const MAX_WRONG_ATTEMPTS = envInt('MAX_WRONG_ATTEMPTS', 10, 1)
+export const MAX_WRONG_ATTEMPTS = envInt('MAX_WRONG_ATTEMPTS', 5, 1)
 
 /** Failed logins allowed per IP inside the window. Generous on purpose: a whole class often shares one Wi-Fi IP. */
 export const LOGIN_MAX_FAILS = envInt('LOGIN_MAX_FAILS', 30, 1)

@@ -335,7 +335,7 @@ export function ChallengeView({ id }: { id: string }) {
                           {busy ? 'Checking...' : cooldownLeft > 0 ? `Cooldown ${Math.ceil(cooldownLeft / 1000)}s` : 'Submit'}
                         </button>
                       </div>
-                      <p id="answer-format" className="text-sm text-dim">{ch.formatHint}</p>
+                      {ch.formatHint && <p id="answer-format" className="text-sm text-dim">{ch.formatHint}</p>}
                       {state.locked && <p className="font-mono text-danger">No attempts left on this challenge.</p>}
                       {phase !== 'running' && <p className="font-mono text-amber">{phase === 'ended' || phase === 'expired' ? 'Time is up - read-only.' : 'Not running.'}</p>}
                     </form>

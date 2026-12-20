@@ -160,16 +160,6 @@ export function TeamsTab({ data, refresh }: Props) {
                     )
                   })}
                   <td className="whitespace-nowrap text-right">
-                    <button
-                      className="btn btn-sm btn-danger"
-                      disabled={remove.busy}
-                      onClick={async () => {
-                        const ok = await ask({ title: `Permanently delete team "${t.name}"?`, body: `This team, its registered members, active sessions, and all competition records will be permanently removed. This cannot be undone.`, confirmLabel: 'Delete team permanently', danger: true })
-                        if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id } }), `Permanently deleted ${t.name}.`)
-                      }}
-                    >
-                      Delete team
-                    </button>{' '}
                     {t.emergencyFlag && (
                       <button
                         className="btn btn-sm btn-danger"
@@ -189,6 +179,21 @@ export function TeamsTab({ data, refresh }: Props) {
                       }}
                     >
                       Force logout
+                    </button>{' '}
+                    <button
+                      className="btn btn-sm btn-danger"
+                      disabled={remove.busy}
+                      onClick={async () => {
+                        const ok = await ask({
+                          title: `Permanently delete team "${t.name}"?`,
+                          body: `This team has ${t.members.length} registered member(s). This action permanently removes the team, its registered members, active sessions, and all competition records. This cannot be undone.`,
+                          confirmLabel: 'Delete team permanently',
+                          danger: true,
+                        })
+                        if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id } }), `Permanently deleted ${t.name}.`)
+                      }}
+                    >
+                      Delete team
                     </button>
                   </td>
                 </tr>

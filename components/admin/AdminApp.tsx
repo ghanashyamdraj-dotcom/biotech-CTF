@@ -189,7 +189,7 @@ export function AdminApp() {
         {!data ? (
           <p className="cursor py-24 text-center font-mono text-2xl text-dim">Connecting</p>
         ) : tab === 'control' ? (
-          <ControlTab data={data} receivedAt={receivedAt} refresh={refresh} />
+          <ControlTab data={data} receivedAt={receivedAt} refresh={refresh} onNavigate={setTab} />
         ) : tab === 'teams' ? (
           <TeamsTab data={data} refresh={refresh} />
         ) : tab === 'feeds' ? (

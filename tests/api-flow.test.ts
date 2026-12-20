@@ -353,14 +353,14 @@ describe('during the event', () => {
     // Bravo tries Alpha's answer on a challenge neither has solved: wrong, and it costs an attempt
     const stolen = await bravo.submit('protein-message', flagFor('Alpha', 'protein-message'))
     expect(stolen.status).toBe(200)
-    expect(stolen.body).toMatchObject({ result: 'wrong', attemptsLeft: 2 })
+    expect(stolen.body).toMatchObject({ result: 'wrong', attemptsLeft: 4 })
     expect((await bravo.detail('protein-message')).body.state).toMatchObject({ wrong: 1, solved: false })
   })
 
   it('a wrong answer starts a cooldown, then the right answer scores full points', async () => {
     const wrong = await alpha.submit('dna-transcription', 'ATGC')
     expect(wrong.status).toBe(200)
-    expect(wrong.body).toMatchObject({ result: 'wrong', attemptsLeft: 2, cooldownMs: 1000 })
+    expect(wrong.body).toMatchObject({ result: 'wrong', attemptsLeft: 4, cooldownMs: 1000 })
 
     const tooSoon = await alpha.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))
     expect(tooSoon.status).toBe(429)
@@ -369,7 +369,7 @@ describe('during the event', () => {
     expect(tooSoon.headers.get('retry-after')).toBeTruthy()
 
     const mid = await alpha.detail('dna-transcription')
-    expect(mid.body.state).toMatchObject({ wrong: 1, attemptsLeft: 2, solved: false })
+    expect(mid.body.state).toMatchObject({ wrong: 1, attemptsLeft: 4, solved: false })
     expect(mid.body.state.cooldownMs).toBeGreaterThan(0)
 
     await sleep(1150)
@@ -573,10 +573,10 @@ describe('reset', () => {
     expect((await t.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))).body).toMatchObject({ result: 'correct', points: 100 })
   })
 
-  it('teams can no longer be deleted once the event has started', async () => {
+  it('teams can be deleted anytime, even after the event has started', async () => {
     const id = (await admin.overview()).teams[0].id
     const r = await call('teams', 'DELETE', '/api/admin/teams', { cookie: admin.cookie, body: { id } })
-    expect(r.status).toBe(409)
+    expect(r.status).toBe(200)
   })
 })
 

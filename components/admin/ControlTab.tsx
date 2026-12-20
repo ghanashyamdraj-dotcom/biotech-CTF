@@ -13,9 +13,10 @@ interface Props {
   data: AdminOverview
   receivedAt: number
   refresh: () => void
+  onNavigate?: (tab: 'control' | 'teams' | 'feeds' | 'setup') => void
 }
 
-export function ControlTab({ data, receivedAt, refresh }: Props) {
+export function ControlTab({ data, receivedAt, refresh, onNavigate }: Props) {
   const { timer, event } = data
   const remaining = useRemainingMs(timer, receivedAt)
   const phase = effectivePhase(timer, remaining)
@@ -99,6 +100,23 @@ export function ControlTab({ data, receivedAt, refresh }: Props) {
                 Re-open (undo End)
               </button>
             )}
+            {event.status !== 'not_started' && (
+              <button
+                className="btn btn-danger"
+                disabled={clock.busy}
+                onClick={async () => {
+                  const ok = await ask({
+                    title: 'Reset event timer?',
+                    body: 'This will reset the event timer back to not started so you can start the timer again.',
+                    confirmLabel: 'Reset timer',
+                    danger: true,
+                  })
+                  if (ok) void clock.run(() => send('reset-timer'), 'Event timer reset.')
+                }}
+              >
+                Reset timer
+              </button>
+            )}
           </div>
           <Message message={clock.message} />
         </section>
@@ -162,8 +180,15 @@ export function ControlTab({ data, receivedAt, refresh }: Props) {
       </div>
 
       <section className="panel p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="panel-title">Live standings (never frozen)</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="panel-title">Live standings (never frozen)</h2>
+            {onNavigate && (
+              <button className="btn btn-sm" onClick={() => onNavigate('teams')}>
+                BACK TO FLAGS
+              </button>
+            )}
+          </div>
           <span className={`chip ${timer.frozen && phase !== 'ended' ? 'chip-amber' : 'chip-green'}`}>
             public board: {phase === 'ended' ? 'final' : timer.frozen ? 'frozen' : 'live'}
           </span>
