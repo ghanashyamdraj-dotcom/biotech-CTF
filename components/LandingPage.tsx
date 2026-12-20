@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { LoginForm } from './LoginForm'
-import { LogoutButton } from './LogoutButton'
 import DNAHelix from './DNAHelix.jsx'
 import MolecularBackground from './MolecularBackground.jsx'
 
@@ -51,7 +50,6 @@ export function LandingPage({ signedIn }: LandingPageProps) {
                     <Link href="/play" className="bio-submit-btn font-rostex flex min-h-[50px] w-full items-center justify-center px-6 py-3 text-xs font-bold tracking-[0.22em]">
                       CONTINUE TO MISSION →
                     </Link>
-                    <LogoutButton label="Switch team" />
                   </div>
                 ) : (
                   <>

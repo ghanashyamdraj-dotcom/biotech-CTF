@@ -30,7 +30,6 @@ export const DELETE = handle(async (req) => {
     await revokeTeamSession(body.id, 'force_logout')
     return json({ ok: true })
   }
-  if ((await getEvent()).status !== 'not_started') throw new ApiError(409, 'bad_state', 'Teams can only be deleted before the event starts. Use "Reset event" first.')
   await deleteTeam(body.id)
   return json({ ok: true })
 })

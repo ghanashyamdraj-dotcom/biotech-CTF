@@ -565,10 +565,10 @@ describe('reset', () => {
     expect((await t.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))).body).toMatchObject({ result: 'correct', points: 100 })
   })
 
-  it('teams can no longer be deleted once the event has started', async () => {
+  it('teams can be deleted anytime, even after the event has started', async () => {
     const id = (await admin.overview()).teams[0].id
     const r = await call('teams', 'DELETE', '/api/admin/teams', { cookie: admin.cookie, body: { id } })
-    expect(r.status).toBe(409)
+    expect(r.status).toBe(200)
   })
 })
 

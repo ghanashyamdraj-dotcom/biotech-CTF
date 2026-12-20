@@ -160,8 +160,15 @@ export function TeamsTab({ data, refresh }: Props) {
                     )
                   })}
                   <td className="whitespace-nowrap text-right">
-                    <button className="btn btn-sm" onClick={() => setTeamId(t.id)}>
-                      Adjust
+                    <button
+                      className="btn btn-sm btn-danger"
+                      disabled={remove.busy}
+                      onClick={async () => {
+                        const ok = await ask({ title: `Permanently delete team "${t.name}"?`, body: `This team, its registered members, active sessions, and all competition records will be permanently removed. This cannot be undone.`, confirmLabel: 'Delete team permanently', danger: true })
+                        if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id } }), `Permanently deleted ${t.name}.`)
+                      }}
+                    >
+                      Delete team
                     </button>{' '}
                     {t.emergencyFlag && (
                       <button
@@ -182,19 +189,7 @@ export function TeamsTab({ data, refresh }: Props) {
                       }}
                     >
                       Force logout
-                    </button>{' '}
-                    {beforeStart && (
-                      <button
-                        className="btn btn-sm btn-danger"
-                        disabled={remove.busy}
-                        onClick={async () => {
-                          const ok = await ask({ title: `Delete ${t.name}?`, body: 'The team and its registered members are removed. This cannot be undone.', confirmLabel: 'Delete team', danger: true })
-                          if (ok) void remove.run(() => api('/api/admin/teams', { method: 'DELETE', body: { id: t.id } }), `Deleted ${t.name}.`)
-                        }}
-                      >
-                        Delete
-                      </button>
-                    )}
+                    </button>
                   </td>
                 </tr>
               ))}
