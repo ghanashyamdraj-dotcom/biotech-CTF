@@ -39,7 +39,10 @@ export function resolveVariant(c: Challenge, index: number): Challenge {
     ...base,
     story: v.story ?? base.story,
     data: v.data ?? base.data,
+    image: v.image ?? base.image,
     answers: v.answers,
+    stageOneAnswers: v.stageOneAnswers ?? base.stageOneAnswers,
+    stageTwoData: v.stageTwoData ?? base.stageTwoData,
     tolerance: v.tolerance ?? base.tolerance,
     hints: v.hints,
   }

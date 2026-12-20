@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { ChallengeDetailPayload, HintResponse, NextHintInfo, SubmitResponse } from '@/lib/api-types'
+import type { ChallengeDetailPayload, HintResponse, NextHintInfo, StageOneResponse, SubmitResponse } from '@/lib/api-types'
 import { api, ClientApiError } from './api'
 import { CopyButton } from './CopyButton'
 import { Countdown, PhaseChip } from './Countdown'
@@ -24,6 +24,13 @@ export function ChallengeView({ id }: { id: string }) {
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [referenceOpen, setReferenceOpen] = useState(false)
+  const [stageOneAnswer, setStageOneAnswer] = useState('')
+  const [stageOneAccepted, setStageOneAccepted] = useState('')
+  const [stageTwoData, setStageTwoData] = useState<string | null>(null)
+  const [stageOneWrong, setStageOneWrong] = useState(0)
+  const [stageOneBusy, setStageOneBusy] = useState(false)
+  const [stageOneFeedback, setStageOneFeedback] = useState<Feedback | null>(null)
   const [localCooldownUntil, setLocalCooldownUntil] = useState(0)
   const [confirm, setConfirm] = useState<NextHintInfo | null>(null)
   const [hintBusy, setHintBusy] = useState(false)
@@ -35,6 +42,32 @@ export function ChallengeView({ id }: { id: string }) {
 
   const ch = data?.challenge ?? null
   const state = data?.state ?? null
+  const stageOneStorageKey = data?.teamName ? `ctf:stage-one:${id}:${data.teamName}` : null
+
+  useEffect(() => {
+    if (!ch?.hasStageTwo || !stageOneStorageKey) {
+      setStageOneAnswer('')
+      setStageOneAccepted('')
+      setStageOneWrong(0)
+      setStageTwoData(null)
+      setStageOneFeedback(null)
+      return
+    }
+    try {
+      const savedAnswer = sessionStorage.getItem(`${stageOneStorageKey}:answer`) ?? ''
+      const savedData = sessionStorage.getItem(`${stageOneStorageKey}:data`)
+      const savedWrong = Number(sessionStorage.getItem(`${stageOneStorageKey}:wrong`) ?? '0')
+      setStageOneAnswer(savedAnswer)
+      setStageOneAccepted(savedAnswer)
+      setStageOneWrong(Number.isFinite(savedWrong) ? Math.min(3, Math.max(0, savedWrong)) : 0)
+      setStageTwoData(savedData)
+    } catch {
+      setStageOneAnswer('')
+      setStageOneAccepted('')
+      setStageOneWrong(0)
+      setStageTwoData(null)
+    }
+  }, [ch?.hasStageTwo, stageOneStorageKey])
 
   // Cooldown: the server's number (counted down from when it arrived) or our own, whichever is longer.
   const now = typeof performance === 'undefined' ? 0 : performance.now()
@@ -50,7 +83,10 @@ export function ChallengeView({ id }: { id: string }) {
     setBusy(true)
     setFeedback(null)
     try {
-      const r = await api<SubmitResponse>(`/api/challenges/${id}/submit`, { method: 'POST', body: { answer } })
+      const r = await api<SubmitResponse>(`/api/challenges/${id}/submit`, {
+        method: 'POST',
+        body: { answer, ...(ch?.hasStageTwo ? { stageOneAnswer: stageOneAccepted } : {}) },
+      })
       if (r.result === 'correct') {
         setAnswer('')
         setFeedback({ kind: 'ok', text: `Flag captured! +${r.points} points.` })
@@ -71,6 +107,46 @@ export function ChallengeView({ id }: { id: string }) {
     } finally {
       setBusy(false)
       refresh()
+    }
+  }
+
+  async function submitStageOne(e: FormEvent) {
+    e.preventDefault()
+    if (stageOneBusy || !stageOneAnswer.trim() || !canAct || state?.locked || stageOneWrong >= 3 || !ch?.hasStageTwo) return
+    setStageOneBusy(true)
+    setStageOneFeedback(null)
+    try {
+      const r = await api<StageOneResponse>(`/api/challenges/${id}/stage-one`, {
+        method: 'POST',
+        body: { answer: stageOneAnswer.trim() },
+      })
+      if (r.result === 'correct') {
+        setStageOneAccepted(stageOneAnswer.trim())
+        setStageTwoData(r.stageTwoData)
+        setStageOneFeedback({ kind: 'ok', text: 'Stage 1 cleared. Stage 2 is now available.' })
+        if (stageOneStorageKey) {
+          try {
+            sessionStorage.setItem(`${stageOneStorageKey}:answer`, stageOneAnswer.trim())
+            sessionStorage.setItem(`${stageOneStorageKey}:data`, r.stageTwoData)
+          } catch {
+            // The unlocked Stage 2 remains available in the current page even if session storage is blocked.
+          }
+        }
+      } else {
+        const nextWrong = stageOneWrong + 1
+        setStageOneWrong(nextWrong)
+        setStageOneFeedback({
+          kind: 'bad',
+          text: nextWrong >= 3 ? 'Incorrect. Stage 1 attempts are exhausted.' : `Not quite. ${3 - nextWrong} Stage 1 attempt${3 - nextWrong === 1 ? '' : 's'} left.`,
+        })
+        if (stageOneStorageKey) {
+          try { sessionStorage.setItem(`${stageOneStorageKey}:wrong`, String(nextWrong)) } catch { /* keep the current-page count */ }
+        }
+      }
+    } catch (err) {
+      setStageOneFeedback({ kind: 'bad', text: err instanceof Error ? err.message : 'Could not check Stage 1.' })
+    } finally {
+      setStageOneBusy(false)
     }
   }
 
@@ -142,17 +218,31 @@ export function ChallengeView({ id }: { id: string }) {
                 </div>
                 <h1 className="font-mono text-[clamp(1.9rem,3.2vw,2.6rem)] font-black leading-tight">{ch.title}</h1>
                 <Markdown text={ch.story} className="mt-4 text-[1.2rem] leading-relaxed" />
+                {ch.image && (
+                  <div className="mt-5 overflow-hidden rounded border border-line bg-[#07141b] p-2">
+                    <img src={ch.image} alt="Pedigree diagram for this inheritance question" className="mx-auto h-auto w-full max-w-4xl" />
+                  </div>
+                )}
               </section>
 
-              {ch.data && (
+              {(ch.data || ch.referenceContent) && (
                 <section className="panel p-5">
                   <div className="mb-2 flex items-center justify-between">
-                    <h2 className="panel-title">Data</h2>
-                    <CopyButton text={ch.data} />
+                    <h2 className="panel-title">{ch.data ? 'Data' : 'Reference material'}</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ch.referenceContent && (
+                        <button className="btn btn-sm" type="button" onClick={() => setReferenceOpen(true)}>
+                          {ch.referenceTitle ?? 'Open reference'}
+                        </button>
+                      )}
+                      {ch.data && <CopyButton text={ch.data} />}
+                    </div>
                   </div>
-                  <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-[#050d11] p-4 font-mono text-[1.15rem] leading-relaxed text-accent">
-                    {ch.data}
-                  </pre>
+                  {ch.data && (
+                    <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded border border-line bg-[#050d11] p-4 font-mono text-[1.15rem] leading-relaxed text-accent">
+                      {ch.data}
+                    </pre>
+                  )}
                 </section>
               )}
 
@@ -186,32 +276,70 @@ export function ChallengeView({ id }: { id: string }) {
                       Next flag
                     </Link>
                   </div>
-                ) : (
-                  <form onSubmit={submit} className="space-y-3">
+                ) : ch.hasStageTwo && !stageTwoData ? (
+                  <form onSubmit={submitStageOne} className="space-y-3">
+                    <div className="rounded border border-amber/40 bg-amber/[0.04] p-4">
+                      <h3 className="font-mono text-lg font-bold text-amber">Stage 1 — GC screening</h3>
+                      <p className="mt-2 text-sm text-dim">Enter the three qualifying sequence IDs in ascending order, separated by underscores. Enter the IDs only; do not add a FLAG wrapper.</p>
+                    </div>
                     <div className="flex flex-col gap-3 sm:flex-row">
                       <input
                         className="input flex-1"
-                        value={answer}
-                        onChange={(e) => setAnswer(e.target.value)}
-                        placeholder={canSubmit ? 'Type your answer' : 'Submissions are closed'}
-                        disabled={!canSubmit || busy}
+                        value={stageOneAnswer}
+                        onChange={(e) => setStageOneAnswer(e.target.value)}
+                        placeholder="e.g. S2_S4_S5"
+                        disabled={!canSubmit || stageOneBusy || stageOneWrong >= 3}
                         autoComplete="off"
                         autoCorrect="off"
-                        autoCapitalize="off"
+                        autoCapitalize="characters"
                         spellCheck={false}
-                        maxLength={300}
-                        aria-describedby="answer-format"
+                        maxLength={80}
                       />
-                      <button className="btn btn-primary sm:w-52" disabled={!canSubmit || busy || !answer.trim() || cooldownLeft > 0}>
-                        {busy ? 'Checking...' : cooldownLeft > 0 ? `Cooldown ${Math.ceil(cooldownLeft / 1000)}s` : 'Submit'}
+                      <button className="btn btn-primary sm:w-52" disabled={!canSubmit || stageOneBusy || stageOneWrong >= 3 || !stageOneAnswer.trim()}>
+                        {stageOneBusy ? 'Checking...' : 'Unlock Stage 2'}
                       </button>
                     </div>
-                    <p id="answer-format" className="text-sm text-dim">
-                      {ch.formatHint}
-                    </p>
+                    <p className="text-sm text-dim">Stage 1 attempts remaining: {Math.max(0, 3 - stageOneWrong)} / 3</p>
+                    {stageOneFeedback && (
+                      <p role="status" aria-live="polite" className={`font-mono font-bold ${stageOneFeedback.kind === 'ok' ? 'text-accent' : 'text-danger'}`}>
+                        {stageOneFeedback.text}
+                      </p>
+                    )}
                     {state.locked && <p className="font-mono text-danger">No attempts left on this challenge.</p>}
                     {phase !== 'running' && <p className="font-mono text-amber">{phase === 'ended' || phase === 'expired' ? 'Time is up - read-only.' : 'Not running.'}</p>}
                   </form>
+                ) : (
+                  <div className="space-y-4">
+                    {ch.hasStageTwo && stageTwoData && (
+                      <div className="rounded border border-accent/40 bg-accent/[0.04] p-4">
+                        <h3 className="font-mono text-lg font-bold text-accent">Stage 1 cleared — Stage 2 unlocked</h3>
+                        <pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-[#050d11] p-4 font-mono text-sm leading-relaxed text-accent">{stageTwoData}</pre>
+                      </div>
+                    )}
+                    <form onSubmit={submit} className="space-y-3">
+                      <div className="flex flex-col gap-3 sm:flex-row">
+                        <input
+                          className="input flex-1"
+                          value={answer}
+                          onChange={(e) => setAnswer(e.target.value)}
+                          placeholder={canSubmit ? 'Type your answer' : 'Submissions are closed'}
+                          disabled={!canSubmit || busy}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          maxLength={300}
+                          aria-describedby="answer-format"
+                        />
+                        <button className="btn btn-primary sm:w-52" disabled={!canSubmit || busy || !answer.trim() || cooldownLeft > 0}>
+                          {busy ? 'Checking...' : cooldownLeft > 0 ? `Cooldown ${Math.ceil(cooldownLeft / 1000)}s` : 'Submit'}
+                        </button>
+                      </div>
+                      <p id="answer-format" className="text-sm text-dim">{ch.formatHint}</p>
+                      {state.locked && <p className="font-mono text-danger">No attempts left on this challenge.</p>}
+                      {phase !== 'running' && <p className="font-mono text-amber">{phase === 'ended' || phase === 'expired' ? 'Time is up - read-only.' : 'Not running.'}</p>}
+                    </form>
+                  </div>
                 )}
                 <p
                   role="status"
@@ -293,6 +421,12 @@ export function ChallengeView({ id }: { id: string }) {
           </div>
         )}
       </main>
+
+      {referenceOpen && ch?.referenceContent && (
+        <Modal title={ch.referenceTitle ?? 'Reference'} onClose={() => setReferenceOpen(false)} actions={<button className="btn btn-primary" data-autofocus onClick={() => setReferenceOpen(false)}>Close</button>}>
+          <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap rounded border border-line bg-[#050d11] p-3 font-mono text-xs leading-relaxed text-accent">{ch.referenceContent}</pre>
+        </Modal>
+      )}
 
       {confirm && state && (
         <Modal

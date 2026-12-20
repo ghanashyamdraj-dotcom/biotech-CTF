@@ -78,6 +78,16 @@ export function validateChallenges(
       }
     }
 
+    if (c.image) {
+      if (!c.image.startsWith('/')) err('`image` must be a public-root URL such as `/pedigrees/example.svg`.')
+      else if (options.fileExists && !options.fileExists(c.image)) err(`image "${c.image}" was not found in public/.`)
+    }
+    if ((c.referenceTitle && !c.referenceContent) || (!c.referenceTitle && c.referenceContent)) {
+      err('`referenceTitle` and `referenceContent` must be supplied together.')
+    }
+    if (Boolean(c.stageOneAnswers?.length) !== Boolean(c.stageTwoData?.trim())) {
+      err('a gated challenge needs both `stageOneAnswers` and non-empty `stageTwoData`.')
+    }
     if (c.files) {
       for (const f of c.files) {
         if (!f.startsWith('/files/')) err(`file "${f}" must start with /files/ (put the file in public/files/).`)
@@ -98,6 +108,9 @@ export function validateChallenges(
           const verr = (msg: string) => err(`${vwhere}: ${msg}`)
           const vwarn = (msg: string) => warn(`${vwhere}: ${msg}`)
           if (variant.story !== undefined && !asText(variant.story).trim()) verr('`story` is present but empty - remove it to reuse the challenge story.')
+          if (variant.image !== undefined && (!variant.image.startsWith('/') || (options.fileExists && !options.fileExists(variant.image)))) verr('`image` must point to an existing file under public/.')
+          if (c.stageOneAnswers?.length && (!variant.stageOneAnswers?.length || !variant.stageTwoData?.trim())) verr('this gated challenge needs its own `stageOneAnswers` and `stageTwoData` for every version.')
+          if (variant.stageOneAnswers?.length !== undefined && !variant.stageTwoData?.trim()) verr('`stageOneAnswers` requires non-empty `stageTwoData`.')
           if (c.data !== undefined && (variant.data === undefined || !asText(variant.data).trim())) verr('the challenge has `data`, so every version needs its own `data`.')
           if (c.data === undefined && variant.data !== undefined && !asText(variant.data).trim()) verr('`data` is present but empty.')
           if (!Array.isArray(variant.answers) || variant.answers.length === 0 || variant.answers.some((a) => typeof a !== 'string' || !a.trim())) {

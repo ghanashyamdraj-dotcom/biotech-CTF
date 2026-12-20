@@ -77,6 +77,10 @@ export type SubmitResponse =
   | { result: 'correct'; points: number; hintLevel: number }
   | { result: 'wrong'; attemptsLeft: number; cooldownMs: number }
 
+export type StageOneResponse =
+  | { result: 'correct'; stageTwoData: string }
+  | { result: 'wrong' }
+
 export interface HintResponse {
   level: number
   hint: string

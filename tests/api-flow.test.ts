@@ -332,10 +332,18 @@ describe('during the event', () => {
       const b1 = await bravo.detail(c.id)
       const mineA = forTeam('Alpha', c.id)
       const mineB = forTeam('Bravo', c.id)
-      expect(a1.body.challenge.data, `${c.id}: Alpha gets her own version`).toBe(asText(mineA.data!))
-      expect(b1.body.challenge.data, `${c.id}: Bravo gets his own version`).toBe(asText(mineB.data!))
+      const expectedDataA = mineA.data === undefined ? null : asText(mineA.data)
+      const expectedDataB = mineB.data === undefined ? null : asText(mineB.data)
+      expect(a1.body.challenge.data, `${c.id}: Alpha gets her own version`).toBe(expectedDataA)
+      expect(b1.body.challenge.data, `${c.id}: Bravo gets his own version`).toBe(expectedDataB)
       expect(a2.body.challenge.data, `${c.id}: asking again never changes it`).toBe(a1.body.challenge.data)
-      expect(a1.body.challenge.data, `${c.id}: two teams, two datasets`).not.toBe(b1.body.challenge.data)
+      if (expectedDataA !== null) {
+        expect(a1.body.challenge.data, `${c.id}: two teams, two datasets`).not.toBe(b1.body.challenge.data)
+      } else {
+        expect(a1.body.challenge.image, `${c.id}: two teams, two images`).not.toBe(b1.body.challenge.image)
+      }
+      expect(a1.body.challenge.image).toBe(mineA.image ?? null)
+      expect(b1.body.challenge.image).toBe(mineB.image ?? null)
       expect(a1.body.challenge.story).toBe(asText(mineA.story))
       // the hints a team may later unlock belong to its own version too, and nothing of another version is in its payload
       expect(a1.text).not.toContain(mineB.answers[0])
@@ -565,10 +573,10 @@ describe('reset', () => {
     expect((await t.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))).body).toMatchObject({ result: 'correct', points: 100 })
   })
 
-  it('teams can be deleted anytime, even after the event has started', async () => {
+  it('teams can no longer be deleted once the event has started', async () => {
     const id = (await admin.overview()).teams[0].id
     const r = await call('teams', 'DELETE', '/api/admin/teams', { cookie: admin.cookie, body: { id } })
-    expect(r.status).toBe(200)
+    expect(r.status).toBe(409)
   })
 })
 

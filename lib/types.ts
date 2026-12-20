@@ -18,7 +18,12 @@ export interface ChallengeVariant {
   story?: string | string[]
   /** Required whenever the challenge itself has `data`: a variant must bring its own numbers/sequences. */
   data?: string | string[]
+  image?: string
   answers: string[]
+  /** Secret first-stage answers; never sent to the browser. */
+  stageOneAnswers?: string[]
+  /** Secret second-stage prompt; released only after Stage 1 is validated. */
+  stageTwoData?: string
   tolerance?: Tolerance
   hints: [string, string, string]
 }
@@ -38,11 +43,19 @@ export interface Challenge {
   story: string | string[]
   /** Optional monospace block with a copy button (sequences, tables...). One string, or a list of lines. */
   data?: string | string[]
+  /** Optional in-page illustration, stored under public/. */
+  image?: string
+  /** Optional safe reference panel (for example, the codon table). */
+  referenceTitle?: string
+  referenceContent?: string
   /** Optional downloads, as URLs under /files/ (put the file in public/files/). */
   files?: string[]
   match: MatchMode
   /** Correct answer plus every accepted alias. */
   answers: string[]
+  /** Secret Stage 1 answers and Stage 2 content for a gated multi-stage question. */
+  stageOneAnswers?: string[]
+  stageTwoData?: string
   tolerance?: Tolerance
   /** Exactly three hints. Hint 3 reveals the answer. */
   hints: [string, string, string]
@@ -69,6 +82,11 @@ export interface PublicCard {
 export interface PublicDetail extends PublicCard {
   story: string
   data: string | null
+  image: string | null
+  referenceTitle: string | null
+  referenceContent: string | null
+  /** Only indicates that a gated second stage exists; its content remains secret until validated. */
+  hasStageTwo: boolean
   files: string[]
   match: MatchMode
   formatHint: string

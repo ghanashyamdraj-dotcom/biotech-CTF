@@ -55,1369 +55,1136 @@ const CODON_TABLE = [
   "----+----------------------------------------+----",
 ]
 
-/** The inheritance guide, shared by every version of question 8. */
+/** The simplified inheritance guide and ten-disease database used in question 8. */
 const INHERITANCE_GUIDE = [
-  "AD    AUTOSOMAL DOMINANT. Both sexes alike; every affected person has an",
-  "      affected parent. Affected (Aa) x unaffected (aa): 50% of children affected.",
-  "AR    AUTOSOMAL RECESSIVE. Affected children usually have unaffected carrier",
-  "      parents; both sexes; can skip generations. Carrier x carrier: 25% affected,",
-  "      50% carriers, 25% neither. Affected (aa) x carrier (Aa): 50% affected.",
-  "XLD   X-LINKED DOMINANT. Affected father: ALL daughters affected, NO sons.",
-  "      Affected mother (one copy): 50% of her children. More females than males.",
-  "XLR   X-LINKED RECESSIVE. Mostly males; never father to son. Affected father:",
-  "      daughters all carriers, sons unaffected. Carrier mother x unaffected father:",
-  "      50% of SONS affected, 50% of DAUGHTERS carriers = 25% of ALL children",
-  "      affected (boys and girls equally likely).",
-  "MITO  MITOCHONDRIAL. Passed only by the mother, to ALL her children (severity",
-  "      varies). An affected father passes it to none of his children.",
-  "Y     Y-LINKED. Father to ALL sons, never to daughters. Very few well-established",
-  "      disease examples exist; none are in the database below.",
+  "AD  AUTOSOMAL DOMINANT: one altered copy can cause the condition. An affected heterozygous parent and an unaffected parent give each child a 50% chance.",
+  "AR  AUTOSOMAL RECESSIVE: two altered copies are needed. Two carrier parents give each child a 25% chance of being affected.",
+  "XLR X-LINKED RECESSIVE: the gene is on the X chromosome. A carrier mother and unaffected father give each son a 50% chance of being affected; daughters are not affected in this cross.",
+  "MITO MITOCHONDRIAL: mitochondrial variants are passed through the mother. An affected father does not pass the variant to children.",
+  "Pedigree symbols: square = male; circle = female; filled = affected; half-filled = unaffected carrier; empty = tested unaffected; diamond = child whose sex is not yet known.",
 ]
-
-/** The 20-disorder database, shared by every version of question 8. */
 const DISEASE_DATABASE = [
-  "01  Cystic fibrosis [AR]",
-  "    gene: CFTR (chloride channel) | thick mucus, salty sweat",
-  "02  Sickle cell disease [AR]",
-  "    gene: HBB (beta-globin) | sickle-shaped red cells",
-  "03  Tay-Sachs disease [AR]",
-  "    gene: HEXA (hexosaminidase A) | nerve-cell lipid build-up",
-  "04  Phenylketonuria [AR]",
-  "    gene: PAH (enzyme) | phenylalanine builds up; intellectual disability",
-  "05  Spinal muscular atrophy [AR]",
-  "    gene: SMN1 | motor neurons lost; muscle weakness",
-  "06  Huntington disease [AD]",
-  "    gene: HTT (CAG repeat expansion) | late-onset movement disorder",
-  "07  Marfan syndrome [AD]",
-  "    gene: FBN1 (fibrillin-1) | tall, long limbs; aortic risk",
-  "08  Achondroplasia [AD]",
-  "    gene: FGFR3 (gain of function) | short limbs, large head",
-  "09  Neurofibromatosis type 1 [AD]",
-  "    gene: NF1 (neurofibromin) | skin spots, nerve tumours",
-  "10  Familial hypercholesterolemia [AD]",
-  "    gene: LDLR (LDL receptor) | very high LDL cholesterol",
-  "11  Duchenne muscular dystrophy [XLR]",
-  "    gene: DMD (dystrophin) | progressive muscle weakness",
-  "12  Hemophilia A [XLR]",
-  "    gene: F8 (clotting factor VIII) | prolonged bleeding",
-  "13  Hemophilia B [XLR]",
-  "    gene: F9 (clotting factor IX) | prolonged bleeding",
-  "14  Lesch-Nyhan syndrome [XLR]",
-  "    gene: HPRT1 | excess uric acid, self-injury, intellectual disability",
-  "15  G6PD deficiency [XLR]",
-  "    gene: G6PD | red cells burst after fava beans",
-  "16  X-linked hypophosphatemia [XLD]",
-  "    gene: PHEX | rickets, low blood phosphate",
-  "17  Incontinentia pigmenti [XLD]",
-  "    gene: IKBKG | skin lesions; usually lethal in males",
-  "18  Leber hereditary optic neuropathy [MITO]",
-  "    gene: mtDNA (MT-ND genes) | sudden central vision loss",
-  "19  MELAS [MITO]",
-  "    gene: mtDNA (MT-TL1 tRNA gene) | stroke-like episodes, lactic acidosis",
-  "20  MERRF [MITO]",
-  "    gene: mtDNA (MT-TK tRNA gene) | myoclonic epilepsy, muscle weakness",
+  "01  Cystic fibrosis [AR] — CFTR; thick mucus and recurrent lung infections",
+  "02  Sickle cell disease [AR] — HBB; sickle-shaped red cells and painful crises",
+  "03  Tay-Sachs disease [AR] — HEXA; progressive neurological deterioration",
+  "04  Phenylketonuria [AR] — PAH; elevated phenylalanine if untreated",
+  "05  Duchenne muscular dystrophy [XLR] — DMD; progressive childhood muscle weakness",
+  "06  Hemophilia A [XLR] — F8; reduced clotting factor VIII and prolonged bleeding",
+  "07  G6PD deficiency [XLR] — G6PD; red-cell breakdown after oxidative stress, including some foods or medicines",
+  "08  Huntington disease [AD] — HTT; adult-onset movement and cognitive changes",
+  "09  Neurofibromatosis type 1 [AD] — NF1; café-au-lait spots and neurofibromas",
+  "10  Leber hereditary optic neuropathy [MITO] — mtDNA; central vision loss",
 ]
 
 export const challenges: Challenge[] = [
   // ---------------------------------------------------------------- 1
-  {
-    id: "dna-transcription",
-    order: 1,
-    title: "The DNA Transcription File",
-    domain: "Molecular Biology",
-    difficulty: "Easy",
-    points: 100,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A laboratory has recovered an unknown DNA strand from a biological sample. Your task is to reconstruct the **messenger RNA (mRNA)** it was transcribed into.",
-      "",
-      "The DNA below is the **template strand**, written 3' → 5'. During transcription, mRNA is built in the opposite direction (5' → 3') and is **complementary** to the template. RNA contains **uracil (U)** instead of thymine (T).",
-      "",
-      "**Your mission:** determine the complete mRNA sequence, written 5' → 3'.",
-      "",
-      "**Flag format:** `FLAG{SEQUENCE}` - letters only, no spaces.",
-    ],
-    data: [
-      "3'-TACGGCTAACGTCA-5'",
-    ],
-    answers: ["FLAG{AUGCCGAUUGCAGU}", "AUGCCGAUUGCAGU"],
-    // keep a non-ASCII character (the en dash) in the first hint of version 1: npm run check:leaks uses it as its self-test probe
-    hints: [
-      "Take the template one base at a time and write the base that pairs with it: A–T and G–C. When the product is RNA, the partner of A is U instead.",
-      "Remember that RNA uses **U** instead of T, and the mRNA must be written 5' → 3'. Check which end of the template is on the left before you decide whether anything has to be reversed.",
-      "The mRNA is `AUGCCGAUUGCAGU`, so the flag is `FLAG{AUGCCGAUUGCAGU}`.",
-    ],
-    match: "sequence",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "3'-ACGTGGAGAGGA-5'",
-        ],
-        answers: ["FLAG{UGCACCUCUCCU}", "UGCACCUCUCCU"],
-        hints: [
-          "Take the template one base at a time and write the base that pairs with it: A–T and G–C. When the product is RNA, the partner of A is U instead.",
-          "Remember that RNA uses **U** instead of T, and the mRNA must be written 5' → 3'. Check which end of the template is on the left before you decide whether anything has to be reversed.",
-          "The mRNA is `UGCACCUCUCCU`, so the flag is `FLAG{UGCACCUCUCCU}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "3'-ATGGCGGTAACTCTC-5'",
-        ],
-        answers: ["FLAG{UACCGCCAUUGAGAG}", "UACCGCCAUUGAGAG"],
-        hints: [
-          "Take the template one base at a time and write the base that pairs with it: A–T and G–C. When the product is RNA, the partner of A is U instead.",
-          "Remember that RNA uses **U** instead of T, and the mRNA must be written 5' → 3'. Check which end of the template is on the left before you decide whether anything has to be reversed.",
-          "The mRNA is `UACCGCCAUUGAGAG`, so the flag is `FLAG{UACCGCCAUUGAGAG}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "3'-TGTCGACGTCCTT-5'",
-        ],
-        answers: ["FLAG{ACAGCUGCAGGAA}", "ACAGCUGCAGGAA"],
-        hints: [
-          "Take the template one base at a time and write the base that pairs with it: A–T and G–C. When the product is RNA, the partner of A is U instead.",
-          "Remember that RNA uses **U** instead of T, and the mRNA must be written 5' → 3'. Check which end of the template is on the left before you decide whether anything has to be reversed.",
-          "The mRNA is `ACAGCUGCAGGAA`, so the flag is `FLAG{ACAGCUGCAGGAA}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "3'-ATCCATGACATGTG-5'",
-        ],
-        answers: ["FLAG{UAGGUACUGUACAC}", "UAGGUACUGUACAC"],
-        hints: [
-          "Take the template one base at a time and write the base that pairs with it: A–T and G–C. When the product is RNA, the partner of A is U instead.",
-          "Remember that RNA uses **U** instead of T, and the mRNA must be written 5' → 3'. Check which end of the template is on the left before you decide whether anything has to be reversed.",
-          "The mRNA is `UAGGUACUGUACAC`, so the flag is `FLAG{UAGGUACUGUACAC}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "dna-transcription",
+  "order": 1,
+  "title": "The DNA Transcription File",
+  "domain": "Molecular Biology",
+  "difficulty": "Easy",
+  "points": 100,
+  "story": [
+    "The sequence below is a **DNA template strand**. Find the **mRNA transcript** that corresponds to it.",
+    "",
+    "**Flag format:** `FLAG{SEQUENCE}` - letters only, no spaces."
+  ],
+  "data": [
+    "3'-TACGGCTAACGTCA-5'"
+  ],
+  "answers": [
+    "FLAG{AUGCCGAUUGCAGU}",
+    "AUGCCGAUUGCAGU"
+  ],
+  "hints": [
+    "Match each nucleotide in the template with the RNA nucleotide that pairs with it.",
+    "The template is written 3′→5′, so the matching mRNA can be read from left to right as 5′→3′. Remember that RNA uses U rather than T.",
+    "The mRNA sequence is `AUGCCGAUUGCAGU`. Submit `FLAG{AUGCCGAUUGCAGU}`."
+  ],
+  "match": "sequence",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "3'-ACGTGGAGAGGA-5'"
+      ],
+      "answers": [
+        "FLAG{UGCACCUCUCCU}",
+        "UGCACCUCUCCU"
+      ],
+      "hints": [
+        "Match each nucleotide in the template with the RNA nucleotide that pairs with it.",
+        "The template is written 3′→5′, so the matching mRNA can be read from left to right as 5′→3′. Remember that RNA uses U rather than T.",
+        "The mRNA sequence is `UGCACCUCUCCU`. Submit `FLAG{UGCACCUCUCCU}`."
+      ]
+    },
+    {
+      "data": [
+        "3'-ATGGCGGTAACTCTC-5'"
+      ],
+      "answers": [
+        "FLAG{UACCGCCAUUGAGAG}",
+        "UACCGCCAUUGAGAG"
+      ],
+      "hints": [
+        "Match each nucleotide in the template with the RNA nucleotide that pairs with it.",
+        "The template is written 3′→5′, so the matching mRNA can be read from left to right as 5′→3′. Remember that RNA uses U rather than T.",
+        "The mRNA sequence is `UACCGCCAUUGAGAG`. Submit `FLAG{UACCGCCAUUGAGAG}`."
+      ]
+    },
+    {
+      "data": [
+        "3'-TGTCGACGTCCTT-5'"
+      ],
+      "answers": [
+        "FLAG{ACAGCUGCAGGAA}",
+        "ACAGCUGCAGGAA"
+      ],
+      "hints": [
+        "Match each nucleotide in the template with the RNA nucleotide that pairs with it.",
+        "The template is written 3′→5′, so the matching mRNA can be read from left to right as 5′→3′. Remember that RNA uses U rather than T.",
+        "The mRNA sequence is `ACAGCUGCAGGAA`. Submit `FLAG{ACAGCUGCAGGAA}`."
+      ]
+    },
+    {
+      "data": [
+        "3'-ATCCATGACATGTG-5'"
+      ],
+      "answers": [
+        "FLAG{UAGGUACUGUACAC}",
+        "UAGGUACUGUACAC"
+      ],
+      "hints": [
+        "Match each nucleotide in the template with the RNA nucleotide that pairs with it.",
+        "The template is written 3′→5′, so the matching mRNA can be read from left to right as 5′→3′. Remember that RNA uses U rather than T.",
+        "The mRNA sequence is `UAGGUACUGUACAC`. Submit `FLAG{UAGGUACUGUACAC}`."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 2
-  {
-    id: "ecori-sites",
-    order: 2,
-    title: "The Restriction Enzyme Investigation",
-    domain: "Genetic Engineering",
-    difficulty: "Easy",
-    points: 100,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A researcher wants to digest an unknown **linear** DNA molecule with the restriction enzyme **EcoRI**.",
-      "",
-      "- Recognition sequence: `5'-GAATTC-3'`",
-      "- EcoRI cuts between the G and the first A: `G^AATTC`",
-      "",
-      "The whole molecule is given below as one continuous 5' → 3' strand. Find **every exact occurrence** of the recognition sequence - each one is one cut. Look-alike sequences that are not exactly `GAATTC` do not count, and a site is counted once even though it reads the same on both strands.",
-      "",
-      "**Your mission:** count the total number of EcoRI cuts. (Count cuts, **not** fragments.)",
-      "",
-      "**Flag format:** `FLAG{NUMBER_OF_CUTS}` - write the number in place of NUMBER_OF_CUTS.",
-    ],
-    data: [
-      "AGAGACGAATTTCGCAGAATTCACGGAGTTCTAAGGGAATTCGGCATTCCGAATTGCACGGATCCCGCCGGAATTCGCGAGAATTCGAAGGAAATTCTAACCGAATTCAGAATTCAAGAATTCACATGAATCCCAAATTCGGTC",
-    ],
-    answers: ["FLAG{7}", "7"],
-    hints: [
-      "Search for the exact six-nucleotide sequence `GAATTC`. Look-alikes that differ by even one base are not EcoRI sites.",
-      "Scan the sequence systematically from left to right, in short blocks, and mark every exact `GAATTC` as you go. Count the sites, not the pieces.",
-      "The EcoRI sites begin at positions 17, 37, 71, 81, 103, 110 and 118 (counting from the first base). That is **7** sites, so 7 cuts. The flag is `FLAG{7}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3, // only a handful of possible counts, so a strict limit
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "GGAGAATTCGCTTGGAATTCGTTTGGAATTCTAGGAATTGGAAGGGAATTAGGCATTCTGCGGAATTCCTCGAAATTCGGGACAATTCTATGAATCCTTCGTATTCTTCTGAGTTCGGAATTCTCA",
-        ],
-        answers: ["FLAG{5}", "5"],
-        hints: [
-          "Search for the exact six-nucleotide sequence `GAATTC`. Look-alikes that differ by even one base are not EcoRI sites.",
-          "Scan the sequence systematically from left to right, in short blocks, and mark every exact `GAATTC` as you go. Count the sites, not the pieces.",
-          "The EcoRI sites begin at positions 4, 15, 26, 63 and 118 (counting from the first base). That is **5** sites, so 5 cuts. The flag is `FLAG{5}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "ATCAATTCTCGTGAATTCCGTCTGAATTCCAGAATGCAGAATTCCCGAATTTTATGAATTCTAGAATTCGGAGTAAATTCTGTATTCCGAATTCTTGGATCCTTGGAGTTCTCGAACTCT",
-        ],
-        answers: ["FLAG{6}", "6"],
-        hints: [
-          "Search for the exact six-nucleotide sequence `GAATTC`. Look-alikes that differ by even one base are not EcoRI sites.",
-          "Scan the sequence systematically from left to right, in short blocks, and mark every exact `GAATTC` as you go. Count the sites, not the pieces.",
-          "The EcoRI sites begin at positions 13, 24, 39, 56, 64 and 89 (counting from the first base). That is **6** sites, so 6 cuts. The flag is `FLAG{6}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "GTAGCTGAACTCCGGATCCTTGAATTCTGAAGAATTCGTTAGAATTCATGCGGAATTCTTGCCGAATTCCTCTGGAATTGTGTGGGAATTTGGAATGCTCTCGAATTATTCGGAATTCAGAATTCACGAATTCTAGCGAAATTCAAG",
-        ],
-        answers: ["FLAG{8}", "8"],
-        hints: [
-          "Search for the exact six-nucleotide sequence `GAATTC`. Look-alikes that differ by even one base are not EcoRI sites.",
-          "Scan the sequence systematically from left to right, in short blocks, and mark every exact `GAATTC` as you go. Count the sites, not the pieces.",
-          "The EcoRI sites begin at positions 22, 32, 42, 53, 64, 113, 120 and 128 (counting from the first base). That is **8** sites, so 8 cuts. The flag is `FLAG{8}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "CGATCTGAATTCTATTTTAATTCTGTGAGAATTCGGAATTCCTTTTGAATTCTGCTGAATTCCCTAAGAATTCACGGGAATTCATCAGTATTCCGAATTCTGAATCCAATCGAGTTCAGTTGAATGCGGAATTCCATCT",
-        ],
-        answers: ["FLAG{9}", "9"],
-        hints: [
-          "Search for the exact six-nucleotide sequence `GAATTC`. Look-alikes that differ by even one base are not EcoRI sites.",
-          "Scan the sequence systematically from left to right, in short blocks, and mark every exact `GAATTC` as you go. Count the sites, not the pieces.",
-          "The EcoRI sites begin at positions 7, 29, 36, 47, 57, 68, 78, 95 and 129 (counting from the first base). That is **9** sites, so 9 cuts. The flag is `FLAG{9}`.",
-        ],
-      },
-    ],
-  },
+{
+  "id": "ecori-sites",
+  "order": 2,
+  "title": "The Restriction Enzyme Investigation",
+  "domain": "Genetic Engineering",
+  "difficulty": "Easy",
+  "points": 100,
+  "story": [
+    "A researcher wants to digest an unknown **linear** DNA molecule with the restriction enzyme **EcoRI**.",
+    "",
+    "- Recognition sequence: `5'-GAATTC-3'`",
+    "- EcoRI cuts between the G and the first A: `G^AATTC`",
+    "",
+    "The whole molecule is given below as one continuous 5' → 3' strand. Find **every exact occurrence** of the recognition sequence - each one is one cut. Look-alike sequences that are not exactly `GAATTC` do not count, and a site is counted once even though it reads the same on both strands.",
+    "",
+    "**Your mission:** count the total number of EcoRI cuts. (Count cuts, **not** fragments.)",
+    "",
+    "**Flag format:** `FLAG{NUMBER_OF_CUTS}` - write the number in place of NUMBER_OF_CUTS."
+  ],
+  "data": [
+    "AGAGACGAATTTCGCAGAATTCACGGAGTTCTAAGGGAATTCGGCATTCCGAATTGCACGGATCCCGCCGGAATTCGCGAGAATTCGAAGGAAATTCTAACCGAATTCAGAATTCAAGAATTCACATGAATCCCAAATTCGGTC"
+  ],
+  "answers": [
+    "FLAG{7}",
+    "7"
+  ],
+  "hints": [
+    "Because the recognition site is six bases long, scan the sequence with overlapping six-nucleotide windows. Do not skip ahead after a near-match.",
+    "Use a pencil-style scan: mark the first base of each exact match, then continue from the next nucleotide. A single changed base makes that window a non-match.",
+    "The exact sites begin at positions 17, 37, 71, 81, 103, 110, 118. There are 7 cuts. Submit `FLAG{7}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "GGAGAATTCGCTTGGAATTCGTTTGGAATTCTAGGAATTGGAAGGGAATTAGGCATTCTGCGGAATTCCTCGAAATTCGGGACAATTCTATGAATCCTTCGTATTCTTCTGAGTTCGGAATTCTCA"
+      ],
+      "answers": [
+        "FLAG{5}",
+        "5"
+      ],
+      "hints": [
+        "Because the recognition site is six bases long, scan the sequence with overlapping six-nucleotide windows. Do not skip ahead after a near-match.",
+        "Use a pencil-style scan: mark the first base of each exact match, then continue from the next nucleotide. A single changed base makes that window a non-match.",
+        "The exact sites begin at positions 4, 15, 26, 63, 118. There are 5 cuts. Submit `FLAG{5}`."
+      ]
+    },
+    {
+      "data": [
+        "ATCAATTCTCGTGAATTCCGTCTGAATTCCAGAATGCAGAATTCCCGAATTTTATGAATTCTAGAATTCGGAGTAAATTCTGTATTCCGAATTCTTGGATCCTTGGAGTTCTCGAACTCT"
+      ],
+      "answers": [
+        "FLAG{6}",
+        "6"
+      ],
+      "hints": [
+        "Because the recognition site is six bases long, scan the sequence with overlapping six-nucleotide windows. Do not skip ahead after a near-match.",
+        "Use a pencil-style scan: mark the first base of each exact match, then continue from the next nucleotide. A single changed base makes that window a non-match.",
+        "The exact sites begin at positions 13, 24, 39, 56, 64, 89. There are 6 cuts. Submit `FLAG{6}`."
+      ]
+    },
+    {
+      "data": [
+        "GTAGCTGAACTCCGGATCCTTGAATTCTGAAGAATTCGTTAGAATTCATGCGGAATTCTTGCCGAATTCCTCTGGAATTGTGTGGGAATTTGGAATGCTCTCGAATTATTCGGAATTCAGAATTCACGAATTCTAGCGAAATTCAAG"
+      ],
+      "answers": [
+        "FLAG{8}",
+        "8"
+      ],
+      "hints": [
+        "Because the recognition site is six bases long, scan the sequence with overlapping six-nucleotide windows. Do not skip ahead after a near-match.",
+        "Use a pencil-style scan: mark the first base of each exact match, then continue from the next nucleotide. A single changed base makes that window a non-match.",
+        "The exact sites begin at positions 22, 32, 42, 53, 64, 113, 120, 128. There are 8 cuts. Submit `FLAG{8}`."
+      ]
+    },
+    {
+      "data": [
+        "CGATCTGAATTCTATTTTAATTCTGTGAGAATTCGGAATTCCTTTTGAATTCTGCTGAATTCCCTAAGAATTCACGGGAATTCATCAGTATTCCGAATTCTGAATCCAATCGAGTTCAGTTGAATGCGGAATTCCATCT"
+      ],
+      "answers": [
+        "FLAG{9}",
+        "9"
+      ],
+      "hints": [
+        "Because the recognition site is six bases long, scan the sequence with overlapping six-nucleotide windows. Do not skip ahead after a near-match.",
+        "Use a pencil-style scan: mark the first base of each exact match, then continue from the next nucleotide. A single changed base makes that window a non-match.",
+        "The exact sites begin at positions 7, 29, 36, 47, 57, 68, 78, 95, 129. There are 9 cuts. Submit `FLAG{9}`."
+      ]
+    }
+  ]
+},
 
   // ---------------------------------------------------------------- 3
-  {
-    id: "protein-message",
-    order: 3,
-    title: "The Hidden Protein Message",
-    domain: "Protein Biology",
-    difficulty: "Easy",
-    points: 150,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A biological researcher has hidden a message inside a DNA **coding strand**. Your task is to decode it.",
-      "",
-      "- The DNA below is the coding strand, written 5' → 3'. Replace every **T with U** to get the mRNA.",
-      "- Split the mRNA into **codons** of three nucleotides, starting at the first base.",
-      "- Translate each codon with the genetic code table below. The table gives each amino acid as its **one-letter code**.",
-      "- Join the letters in order. They spell a **biotechnology word** whose length is given with the DNA.",
-      "",
-      "**Your mission:** translate the whole sequence and reveal the word.",
-      "",
-      "**Flag format:** `FLAG{WORD}` - capital letters, no spaces.",
-    ],
-    data: [
-      "CODING STRAND (5'→3')",
-      "5'-CCAGAACCTACTATCGATGAAAGT-3'",
-      "HIDDEN WORD: 8 letters",
-      "",
-      "GENETIC CODE - mRNA codons and their one-letter amino acids",
-      ...CODON_TABLE,
-    ],
-    answers: ["FLAG{PEPTIDES}", "PEPTIDES"],
-    hints: [
-      "Replace every T with U, then split the mRNA into groups of three letters, starting at the very first base.",
-      "Look each codon up in the table: the first base picks the block of rows, the second base picks the column, the third base picks the line. Write down the one-letter code for each codon, in order.",
-      "The eight codons translate to P, E, P, T, I, D, E, S, which spell `PEPTIDES`. The flag is `FLAG{PEPTIDES}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "CODING STRAND (5'→3')",
-          "5'-GCGAATACGATCGGTGAGAATTCA-3'",
-          "HIDDEN WORD: 8 letters",
-          "",
-          "GENETIC CODE - mRNA codons and their one-letter amino acids",
-          ...CODON_TABLE,
-        ],
-        answers: ["FLAG{ANTIGENS}", "ANTIGENS"],
-        hints: [
-          "Replace every T with U, then split the mRNA into groups of three letters, starting at the very first base.",
-          "Look each codon up in the table: the first base picks the block of rows, the second base picks the column, the third base picks the line. Write down the one-letter code for each codon, in order.",
-          "The eight codons translate to A, N, T, I, G, E, N, S, which spell `ANTIGENS`. The flag is `FLAG{ANTIGENS}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "CODING STRAND (5'→3')",
-          "5'-GCCTTGCTAGAGCTCGAGTCT-3'",
-          "HIDDEN WORD: 7 letters",
-          "",
-          "GENETIC CODE - mRNA codons and their one-letter amino acids",
-          ...CODON_TABLE,
-        ],
-        answers: ["FLAG{ALLELES}", "ALLELES"],
-        hints: [
-          "Replace every T with U, then split the mRNA into groups of three letters, starting at the very first base.",
-          "Look each codon up in the table: the first base picks the block of rows, the second base picks the column, the third base picks the line. Write down the one-letter code for each codon, in order.",
-          "The seven codons translate to A, L, L, E, L, E, S, which spell `ALLELES`. The flag is `FLAG{ALLELES}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "CODING STRAND (5'→3')",
-          "5'-TGCGCGACTGCTTTATACTCAACG-3'",
-          "HIDDEN WORD: 8 letters",
-          "",
-          "GENETIC CODE - mRNA codons and their one-letter amino acids",
-          ...CODON_TABLE,
-        ],
-        answers: ["FLAG{CATALYST}", "CATALYST"],
-        hints: [
-          "Replace every T with U, then split the mRNA into groups of three letters, starting at the very first base.",
-          "Look each codon up in the table: the first base picks the block of rows, the second base picks the column, the third base picks the line. Write down the one-letter code for each codon, in order.",
-          "The eight codons translate to C, A, T, A, L, Y, S, T, which spell `CATALYST`. The flag is `FLAG{CATALYST}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "CODING STRAND (5'→3')",
-          "5'-CCGGCGACCCACTGGGCATATTCA-3'",
-          "HIDDEN WORD: 8 letters",
-          "",
-          "GENETIC CODE - mRNA codons and their one-letter amino acids",
-          ...CODON_TABLE,
-        ],
-        answers: ["FLAG{PATHWAYS}", "PATHWAYS"],
-        hints: [
-          "Replace every T with U, then split the mRNA into groups of three letters, starting at the very first base.",
-          "Look each codon up in the table: the first base picks the block of rows, the second base picks the column, the third base picks the line. Write down the one-letter code for each codon, in order.",
-          "The eight codons translate to P, A, T, H, W, A, Y, S, which spell `PATHWAYS`. The flag is `FLAG{PATHWAYS}`.",
-        ],
-      },
-    ],
-  },
+{
+  "id": "protein-message",
+  "order": 3,
+  "title": "The Hidden Protein Message",
+  "domain": "Protein Biology",
+  "difficulty": "Easy",
+  "points": 150,
+  "story": [
+    "A DNA coding sequence is shown below. Decode it using the reference table: each three-base codon corresponds to an amino acid represented by one letter.",
+    "",
+    "Write the one-letter codes in sequence order and submit the result as your flag.",
+    "",
+    "**Flag format:** `FLAG{AMINO_ACID_LETTERS}`."
+  ],
+  "data": [
+    "CODING STRAND (5'→3')",
+    "5'-CCAGAACCTACTATCGATGAAAGT-3'"
+  ],
+  "answers": [
+    "FLAG{PEPTIDES}",
+    "PEPTIDES"
+  ],
+  "hints": [
+    "The reference table uses RNA codons. Convert the coding DNA to mRNA by replacing T with U.",
+    "Open the codon reference. Look up each triplet and record the amino acid’s one-letter code, keeping the same order.",
+    "The translated one-letter sequence is `PEPTIDES`. Submit `FLAG{PEPTIDES}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "CODING STRAND (5'→3')",
+        "5'-GCGAATACGATCGGTGAGAATTCA-3'"
+      ],
+      "answers": [
+        "FLAG{ANTIGENS}",
+        "ANTIGENS"
+      ],
+      "hints": [
+        "The reference table uses RNA codons. Convert the coding DNA to mRNA by replacing T with U.",
+        "Open the codon reference. Look up each triplet and record the amino acid’s one-letter code, keeping the same order.",
+        "The translated one-letter sequence is `ANTIGENS`. Submit `FLAG{ANTIGENS}`."
+      ]
+    },
+    {
+      "data": [
+        "CODING STRAND (5'→3')",
+        "5'-GCCTTGCTAGAGCTCGAGTCT-3'"
+      ],
+      "answers": [
+        "FLAG{ALLELES}",
+        "ALLELES"
+      ],
+      "hints": [
+        "The reference table uses RNA codons. Convert the coding DNA to mRNA by replacing T with U.",
+        "Open the codon reference. Look up each triplet and record the amino acid’s one-letter code, keeping the same order.",
+        "The translated one-letter sequence is `ALLELES`. Submit `FLAG{ALLELES}`."
+      ]
+    },
+    {
+      "data": [
+        "CODING STRAND (5'→3')",
+        "5'-TGCGCGACTGCTTTATACTCAACG-3'"
+      ],
+      "answers": [
+        "FLAG{CATALYST}",
+        "CATALYST"
+      ],
+      "hints": [
+        "The reference table uses RNA codons. Convert the coding DNA to mRNA by replacing T with U.",
+        "Open the codon reference. Look up each triplet and record the amino acid’s one-letter code, keeping the same order.",
+        "The translated one-letter sequence is `CATALYST`. Submit `FLAG{CATALYST}`."
+      ]
+    },
+    {
+      "data": [
+        "CODING STRAND (5'→3')",
+        "5'-CCGGCGACCCACTGGGCATATTCA-3'"
+      ],
+      "answers": [
+        "FLAG{PATHWAYS}",
+        "PATHWAYS"
+      ],
+      "hints": [
+        "The reference table uses RNA codons. Convert the coding DNA to mRNA by replacing T with U.",
+        "Open the codon reference. Look up each triplet and record the amino acid’s one-letter code, keeping the same order.",
+        "The translated one-letter sequence is `PATHWAYS`. Submit `FLAG{PATHWAYS}`."
+      ]
+    }
+  ],
+  "referenceTitle": "Standard genetic code",
+  "referenceContent": "GENETIC CODE - mRNA codons and their one-letter amino acids\n1st |                2nd base                | 3rd\n    |  U         C         A         G       |\n----+----------------------------------------+----\n U  | UUU F     UCU S     UAU Y     UGU C    |  U\n    | UUC F     UCC S     UAC Y     UGC C    |  C\n    | UUA L     UCA S     UAA STOP  UGA STOP |  A\n    | UUG L     UCG S     UAG STOP  UGG W    |  G\n----+----------------------------------------+----\n C  | CUU L     CCU P     CAU H     CGU R    |  U\n    | CUC L     CCC P     CAC H     CGC R    |  C\n    | CUA L     CCA P     CAA Q     CGA R    |  A\n    | CUG L     CCG P     CAG Q     CGG R    |  G\n----+----------------------------------------+----\n A  | AUU I     ACU T     AAU N     AGU S    |  U\n    | AUC I     ACC T     AAC N     AGC S    |  C\n    | AUA I     ACA T     AAA K     AGA R    |  A\n    | AUG M     ACG T     AAG K     AGG R    |  G\n----+----------------------------------------+----\n G  | GUU V     GCU A     GAU D     GGU G    |  U\n    | GUC V     GCC A     GAC D     GGC G    |  C\n    | GUA V     GCA A     GAA E     GGA G    |  A\n    | GUG V     GCG A     GAG E     GGG G    |  G\n----+----------------------------------------+----"
+},
 
   // ---------------------------------------------------------------- 4
-  {
-    id: "gene-switch",
-    order: 4,
-    title: "The Gene Switch",
-    domain: "Synthetic Biology",
-    difficulty: "Easy",
-    points: 150,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A researcher has built a simplified biological **gene switch**. The gene is either **OFF = 0** or **ON = 1**, and it **remembers** its previous state:",
-      "",
-      "- At the start, the gene is **OFF**.",
-      "- When the input **reaches or exceeds the upper threshold**, the gene switches **ON**.",
-      "- When the input **falls to or below the lower threshold**, the gene switches **OFF**.",
-      "- When the input lies **between** the two thresholds, the gene **keeps its previous state**.",
-      "",
-      "Apply the inputs one after another, in the order given.",
-      "",
-      "**Your mission:** write the gene's state **after every input** as one continuous binary sequence (one digit per input).",
-      "",
-      "**Flag format:** `FLAG{BINARY_SEQUENCE}` - digits only, no spaces.",
-    ],
-    data: [
-      "UPPER THRESHOLD (switch ON at or above) : 65",
-      "LOWER THRESHOLD (switch OFF at or below): 40",
-      "STARTING STATE                          : OFF (0)",
-      "",
-      "INPUT  1    2    3    4    5    6    7    8    9    10",
-      "VALUE  40   37   64   70   23   65   63   43   23   66",
-    ],
-    answers: ["FLAG{0001011101}", "0001011101"],
-    hints: [
-      "Begin with the stated starting state (OFF) and take the inputs strictly in order, one at a time.",
-      "For each input compare it with both thresholds: at or above the upper → 1; at or below the lower → 0; anywhere in between → copy the previous digit. Always build on the last state you wrote down - never recalculate it from scratch.",
-      "The states after each input are 0 0 0 1 0 1 1 1 0 1 (40→0, 37→0, 64 stays 0, 70→1, 23→0, 65→1, 63 stays 1, 43 stays 1, 23→0, 66→1). The flag is `FLAG{0001011101}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "UPPER THRESHOLD (switch ON at or above) : 60",
-          "LOWER THRESHOLD (switch OFF at or below): 25",
-          "STARTING STATE                          : OFF (0)",
-          "",
-          "INPUT  1    2    3    4    5    6    7    8",
-          "VALUE  33   71   25   38   31   17   60   54",
-        ],
-        answers: ["FLAG{01000011}", "01000011"],
-        hints: [
-          "Begin with the stated starting state (OFF) and take the inputs strictly in order, one at a time.",
-          "For each input compare it with both thresholds: at or above the upper → 1; at or below the lower → 0; anywhere in between → copy the previous digit. Always build on the last state you wrote down - never recalculate it from scratch.",
-          "The states after each input are 0 1 0 0 0 0 1 1 (33 stays 0, 71→1, 25→0, 38 stays 0, 31 stays 0, 17→0, 60→1, 54 stays 1). The flag is `FLAG{01000011}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "UPPER THRESHOLD (switch ON at or above) : 65",
-          "LOWER THRESHOLD (switch OFF at or below): 25",
-          "STARTING STATE                          : OFF (0)",
-          "",
-          "INPUT  1    2    3    4    5    6    7    8    9",
-          "VALUE  8    59   60   87   37   66   25   65   9",
-        ],
-        answers: ["FLAG{000111010}", "000111010"],
-        hints: [
-          "Begin with the stated starting state (OFF) and take the inputs strictly in order, one at a time.",
-          "For each input compare it with both thresholds: at or above the upper → 1; at or below the lower → 0; anywhere in between → copy the previous digit. Always build on the last state you wrote down - never recalculate it from scratch.",
-          "The states after each input are 0 0 0 1 1 1 0 1 0 (8→0, 59 stays 0, 60 stays 0, 87→1, 37 stays 1, 66→1, 25→0, 65→1, 9→0). The flag is `FLAG{000111010}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "UPPER THRESHOLD (switch ON at or above) : 65",
-          "LOWER THRESHOLD (switch OFF at or below): 40",
-          "STARTING STATE                          : OFF (0)",
-          "",
-          "INPUT  1    2    3    4    5    6    7    8    9    10",
-          "VALUE  46   58   21   68   11   57   65   60   40   18",
-        ],
-        answers: ["FLAG{0001001100}", "0001001100"],
-        hints: [
-          "Begin with the stated starting state (OFF) and take the inputs strictly in order, one at a time.",
-          "For each input compare it with both thresholds: at or above the upper → 1; at or below the lower → 0; anywhere in between → copy the previous digit. Always build on the last state you wrote down - never recalculate it from scratch.",
-          "The states after each input are 0 0 0 1 0 0 1 1 0 0 (46 stays 0, 58 stays 0, 21→0, 68→1, 11→0, 57 stays 0, 65→1, 60 stays 1, 40→0, 18→0). The flag is `FLAG{0001001100}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "UPPER THRESHOLD (switch ON at or above) : 80",
-          "LOWER THRESHOLD (switch OFF at or below): 30",
-          "STARTING STATE                          : OFF (0)",
-          "",
-          "INPUT  1    2    3    4    5    6    7    8    9",
-          "VALUE  72   83   80   66   37   30   90   53   89",
-        ],
-        answers: ["FLAG{011110111}", "011110111"],
-        hints: [
-          "Begin with the stated starting state (OFF) and take the inputs strictly in order, one at a time.",
-          "For each input compare it with both thresholds: at or above the upper → 1; at or below the lower → 0; anywhere in between → copy the previous digit. Always build on the last state you wrote down - never recalculate it from scratch.",
-          "The states after each input are 0 1 1 1 1 0 1 1 1 (72 stays 0, 83→1, 80→1, 66 stays 1, 37 stays 1, 30→0, 90→1, 53 stays 1, 89→1). The flag is `FLAG{011110111}`.",
-        ],
-      },
-    ],
-  },
+{
+  "id": "gene-switch",
+  "order": 4,
+  "title": "The Gene Switch",
+  "domain": "Synthetic Biology",
+  "difficulty": "Easy",
+  "points": 150,
+  "story": [
+    "A researcher has built a simplified biological **gene switch**. The gene is either **OFF = 0** or **ON = 1**, and it **remembers** its previous state:",
+    "",
+    "- At the start, the gene is **OFF**.",
+    "- When the input **reaches or exceeds the upper threshold**, the gene switches **ON**.",
+    "- When the input **falls to or below the lower threshold**, the gene switches **OFF**.",
+    "- When the input lies **between** the two thresholds, the gene **keeps its previous state**.",
+    "",
+    "Apply the inputs one after another, in the order given.",
+    "",
+    "**Your mission:** write the gene's state **after every input** as one continuous binary sequence (one digit per input).",
+    "",
+    "**Flag format:** `FLAG{BINARY_SEQUENCE}` - digits only, no spaces."
+  ],
+  "data": [
+    "UPPER THRESHOLD (switch ON at or above) : 65",
+    "LOWER THRESHOLD (switch OFF at or below): 40",
+    "STARTING STATE                          : OFF (0)",
+    "",
+    "INPUT  1    2    3    4    5    6    7    8    9    10",
+    "VALUE  40   37   64   70   23   65   63   43   23   66"
+  ],
+  "answers": [
+    "FLAG{0001011101}",
+    "0001011101"
+  ],
+  "hints": [
+    "Sort each input mentally into three groups: at/above the upper threshold, at/below the lower threshold, or between the two.",
+    "Begin at OFF. Only the first two groups force a change; for an input between the thresholds, carry forward the last state.",
+    "The state after each input is `0001011101`. Submit `FLAG{0001011101}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "UPPER THRESHOLD (switch ON at or above) : 60",
+        "LOWER THRESHOLD (switch OFF at or below): 25",
+        "STARTING STATE                          : OFF (0)",
+        "",
+        "INPUT  1    2    3    4    5    6    7    8",
+        "VALUE  33   71   25   38   31   17   60   54"
+      ],
+      "answers": [
+        "FLAG{01000011}",
+        "01000011"
+      ],
+      "hints": [
+        "Sort each input mentally into three groups: at/above the upper threshold, at/below the lower threshold, or between the two.",
+        "Begin at OFF. Only the first two groups force a change; for an input between the thresholds, carry forward the last state.",
+        "The state after each input is `01000011`. Submit `FLAG{01000011}`."
+      ]
+    },
+    {
+      "data": [
+        "UPPER THRESHOLD (switch ON at or above) : 65",
+        "LOWER THRESHOLD (switch OFF at or below): 25",
+        "STARTING STATE                          : OFF (0)",
+        "",
+        "INPUT  1    2    3    4    5    6    7    8    9",
+        "VALUE  8    59   60   87   37   66   25   65   9"
+      ],
+      "answers": [
+        "FLAG{000111010}",
+        "000111010"
+      ],
+      "hints": [
+        "Sort each input mentally into three groups: at/above the upper threshold, at/below the lower threshold, or between the two.",
+        "Begin at OFF. Only the first two groups force a change; for an input between the thresholds, carry forward the last state.",
+        "The state after each input is `000111010`. Submit `FLAG{000111010}`."
+      ]
+    },
+    {
+      "data": [
+        "UPPER THRESHOLD (switch ON at or above) : 65",
+        "LOWER THRESHOLD (switch OFF at or below): 40",
+        "STARTING STATE                          : OFF (0)",
+        "",
+        "INPUT  1    2    3    4    5    6    7    8    9    10",
+        "VALUE  46   58   21   68   11   57   65   60   40   18"
+      ],
+      "answers": [
+        "FLAG{0001001100}",
+        "0001001100"
+      ],
+      "hints": [
+        "Sort each input mentally into three groups: at/above the upper threshold, at/below the lower threshold, or between the two.",
+        "Begin at OFF. Only the first two groups force a change; for an input between the thresholds, carry forward the last state.",
+        "The state after each input is `0001001100`. Submit `FLAG{0001001100}`."
+      ]
+    },
+    {
+      "data": [
+        "UPPER THRESHOLD (switch ON at or above) : 80",
+        "LOWER THRESHOLD (switch OFF at or below): 30",
+        "STARTING STATE                          : OFF (0)",
+        "",
+        "INPUT  1    2    3    4    5    6    7    8    9",
+        "VALUE  72   83   80   66   37   30   90   53   89"
+      ],
+      "answers": [
+        "FLAG{011110111}",
+        "011110111"
+      ],
+      "hints": [
+        "Sort each input mentally into three groups: at/above the upper threshold, at/below the lower threshold, or between the two.",
+        "Begin at OFF. Only the first two groups force a change; for an input between the thresholds, carry forward the last state.",
+        "The state after each input is `011110111`. Submit `FLAG{011110111}`."
+      ]
+    }
+  ]
+},
 
   // ---------------------------------------------------------------- 5
-  {
-    id: "cafeteria",
-    order: 5,
-    title: "The Contaminated Cafeteria",
-    domain: "Epidemiology",
-    difficulty: "Medium",
-    points: 250,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "An outbreak has hit students at a university biotechnology workshop. Several fell ill after a **common lunch**, and the team suspects that one of the five food items was contaminated. You are the investigation team.",
-      "",
-      "The records below list 20 students, which foods each one ate, and whether they became ill. To find the food most strongly associated with the outbreak, compare the **attack rates** of people who ate it and people who did not:",
-      "",
-      "- Attack rate (exposed) = ill people who **ate** the food ÷ all people who ate it × 100",
-      "- Attack rate (unexposed) = ill people who **did not eat** the food ÷ all people who did not eat it × 100",
-      "- Relative risk (RR) = attack rate (exposed) ÷ attack rate (unexposed)",
-      "",
-      "Work out the RR for **every** food. The food with the **highest RR** is the one most strongly associated with the outbreak in this data (an association, not absolute proof of cause).",
-      "",
-      "**Flag format:** `FLAG{FOOD_RR}` - the food's code in capitals exactly as printed in the table, then its RR rounded to **one decimal place** (for example `FLAG{NOODLES_3.2}`).",
-    ],
-    data: [
-      "PATIENT RECORDS (Yes = ate the food / became ill)",
-      "",
-      "ID    SALAD    CURRY    RICE     JUICE    PUDDING  ILL",
-      "------------------------------------------------------",
-      "P01   Yes      Yes      No       No       No       No",
-      "P02   No       No       No       Yes      No       No",
-      "P03   Yes      Yes      Yes      No       No       Yes",
-      "P04   Yes      Yes      Yes      No       No       Yes",
-      "P05   Yes      Yes      No       Yes      Yes      No",
-      "P06   Yes      Yes      No       Yes      Yes      Yes",
-      "P07   Yes      No       No       No       No       No",
-      "P08   Yes      No       No       Yes      No       No",
-      "P09   No       No       Yes      No       No       Yes",
-      "P10   No       Yes      No       Yes      Yes      No",
-      "P11   Yes      Yes      No       Yes      Yes      Yes",
-      "P12   Yes      No       Yes      No       No       Yes",
-      "P13   Yes      Yes      Yes      Yes      Yes      Yes",
-      "P14   Yes      No       Yes      No       Yes      Yes",
-      "P15   Yes      Yes      Yes      Yes      No       Yes",
-      "P16   Yes      No       Yes      Yes      No       Yes",
-      "P17   Yes      Yes      No       Yes      Yes      No",
-      "P18   No       No       Yes      No       Yes      No",
-      "P19   Yes      No       Yes      No       Yes      Yes",
-      "P20   Yes      No       No       Yes      No       No",
-    ],
-    answers: ["FLAG{RICE_4.5}", "RICE_4.5", "RICE 4.5"],
-    hints: [
-      "Take one food at a time and split the 20 students into two groups: those who ate it and those who did not.",
-      "For each food, count how many in each group became ill, turn both into attack rates, then divide exposed by unexposed to get the RR. Calculate both attack rates before the RR, and repeat for all five foods.",
-      "RICE: 9 of 10 who ate it were ill (90%) versus 2 of 10 who did not (20%), so RR = 4.5. The others are SALAD 2.5, CURRY 1.2, JUICE 0.7 and PUDDING 1.0. The flag is `FLAG{RICE_4.5}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        story: [
-          "An outbreak has hit students at a university biotechnology workshop. Several fell ill after a **common lunch**, and the team suspects that one of the five food items was contaminated. You are the investigation team.",
-          "",
-          "The records below list 18 students, which foods each one ate, and whether they became ill. To find the food most strongly associated with the outbreak, compare the **attack rates** of people who ate it and people who did not:",
-          "",
-          "- Attack rate (exposed) = ill people who **ate** the food ÷ all people who ate it × 100",
-          "- Attack rate (unexposed) = ill people who **did not eat** the food ÷ all people who did not eat it × 100",
-          "- Relative risk (RR) = attack rate (exposed) ÷ attack rate (unexposed)",
-          "",
-          "Work out the RR for **every** food. The food with the **highest RR** is the one most strongly associated with the outbreak in this data (an association, not absolute proof of cause).",
-          "",
-          "**Flag format:** `FLAG{FOOD_RR}` - the food's code in capitals exactly as printed in the table, then its RR rounded to **one decimal place** (for example `FLAG{NOODLES_3.2}`).",
-        ],
-        data: [
-          "PATIENT RECORDS (Yes = ate the food / became ill)",
-          "",
-          "ID    SAMOSA   CHUTNEY  BIRYANI  LASSI    KHEER    ILL",
-          "------------------------------------------------------",
-          "P01   Yes      No       Yes      No       Yes      Yes",
-          "P02   Yes      Yes      Yes      Yes      No       Yes",
-          "P03   No       Yes      Yes      Yes      No       Yes",
-          "P04   No       Yes      Yes      Yes      Yes      Yes",
-          "P05   Yes      No       Yes      Yes      No       No",
-          "P06   No       No       No       Yes      Yes      No",
-          "P07   Yes      No       Yes      Yes      Yes      No",
-          "P08   Yes      No       Yes      Yes      No       No",
-          "P09   No       Yes      Yes      Yes      No       Yes",
-          "P10   No       Yes      Yes      No       No       No",
-          "P11   No       No       No       Yes      Yes      No",
-          "P12   No       Yes      Yes      Yes      Yes      Yes",
-          "P13   No       Yes      No       No       No       Yes",
-          "P14   Yes      No       No       Yes      No       No",
-          "P15   Yes      Yes      Yes      Yes      Yes      Yes",
-          "P16   No       No       Yes      No       No       Yes",
-          "P17   No       No       Yes      No       No       No",
-          "P18   Yes      No       Yes      No       No       No",
-        ],
-        answers: ["FLAG{CHUTNEY_4.4}", "CHUTNEY_4.4", "CHUTNEY 4.4"],
-        hints: [
-          "Take one food at a time and split the 18 students into two groups: those who ate it and those who did not.",
-          "For each food, count how many in each group became ill, turn both into attack rates, then divide exposed by unexposed to get the RR. Calculate both attack rates before the RR, and repeat for all five foods.",
-          "CHUTNEY: 7 of 8 who ate it were ill (88%) versus 2 of 10 who did not (20%), so RR = 4.4. The others are SAMOSA 0.6, BIRYANI 2.3, LASSI 1.0 and KHEER 1.3. The flag is `FLAG{CHUTNEY_4.4}`.",
-        ],
-      },
-      {
-        // version 3
-        story: [
-          "An outbreak has hit students at a university biotechnology workshop. Several fell ill after a **common lunch**, and the team suspects that one of the five food items was contaminated. You are the investigation team.",
-          "",
-          "The records below list 19 students, which foods each one ate, and whether they became ill. To find the food most strongly associated with the outbreak, compare the **attack rates** of people who ate it and people who did not:",
-          "",
-          "- Attack rate (exposed) = ill people who **ate** the food ÷ all people who ate it × 100",
-          "- Attack rate (unexposed) = ill people who **did not eat** the food ÷ all people who did not eat it × 100",
-          "- Relative risk (RR) = attack rate (exposed) ÷ attack rate (unexposed)",
-          "",
-          "Work out the RR for **every** food. The food with the **highest RR** is the one most strongly associated with the outbreak in this data (an association, not absolute proof of cause).",
-          "",
-          "**Flag format:** `FLAG{FOOD_RR}` - the food's code in capitals exactly as printed in the table, then its RR rounded to **one decimal place** (for example `FLAG{NOODLES_3.2}`).",
-        ],
-        data: [
-          "PATIENT RECORDS (Yes = ate the food / became ill)",
-          "",
-          "ID    WRAP     SOUP     PASTA    COLESLAW BROWNIE  ILL",
-          "------------------------------------------------------",
-          "P01   Yes      No       No       No       No       No",
-          "P02   Yes      No       No       No       Yes      No",
-          "P03   Yes      No       No       No       No       No",
-          "P04   Yes      Yes      No       No       Yes      No",
-          "P05   Yes      Yes      Yes      No       No       No",
-          "P06   Yes      No       No       Yes      No       Yes",
-          "P07   No       No       Yes      No       No       Yes",
-          "P08   No       Yes      Yes      Yes      Yes      Yes",
-          "P09   Yes      No       Yes      No       Yes      Yes",
-          "P10   Yes      Yes      No       Yes      Yes      Yes",
-          "P11   Yes      No       No       Yes      Yes      Yes",
-          "P12   Yes      No       Yes      Yes      No       Yes",
-          "P13   Yes      Yes      Yes      No       No       No",
-          "P14   Yes      Yes      No       No       Yes      No",
-          "P15   Yes      No       No       Yes      Yes      No",
-          "P16   No       No       Yes      No       No       No",
-          "P17   Yes      No       Yes      No       No       Yes",
-          "P18   No       No       Yes      No       Yes      No",
-          "P19   Yes      No       No       No       Yes      No",
-        ],
-        answers: ["FLAG{COLESLAW_3.6}", "COLESLAW_3.6", "COLESLAW 3.6"],
-        hints: [
-          "Take one food at a time and split the 19 students into two groups: those who ate it and those who did not.",
-          "For each food, count how many in each group became ill, turn both into attack rates, then divide exposed by unexposed to get the RR. Calculate both attack rates before the RR, and repeat for all five foods.",
-          "COLESLAW: 5 of 6 who ate it were ill (83%) versus 3 of 13 who did not (23%), so RR = 3.6. The others are WRAP 0.8, SOUP 0.7, PASTA 1.9 and BROWNIE 0.9. The flag is `FLAG{COLESLAW_3.6}`.",
-        ],
-      },
-      {
-        // version 4
-        story: [
-          "An outbreak has hit students at a university biotechnology workshop. Several fell ill after a **common lunch**, and the team suspects that one of the five food items was contaminated. You are the investigation team.",
-          "",
-          "The records below list 21 students, which foods each one ate, and whether they became ill. To find the food most strongly associated with the outbreak, compare the **attack rates** of people who ate it and people who did not:",
-          "",
-          "- Attack rate (exposed) = ill people who **ate** the food ÷ all people who ate it × 100",
-          "- Attack rate (unexposed) = ill people who **did not eat** the food ÷ all people who did not eat it × 100",
-          "- Relative risk (RR) = attack rate (exposed) ÷ attack rate (unexposed)",
-          "",
-          "Work out the RR for **every** food. The food with the **highest RR** is the one most strongly associated with the outbreak in this data (an association, not absolute proof of cause).",
-          "",
-          "**Flag format:** `FLAG{FOOD_RR}` - the food's code in capitals exactly as printed in the table, then its RR rounded to **one decimal place** (for example `FLAG{NOODLES_3.2}`).",
-        ],
-        data: [
-          "PATIENT RECORDS (Yes = ate the food / became ill)",
-          "",
-          "ID    DOSA     SAMBAR   VADA     COFFEE   PAYASAM  ILL",
-          "------------------------------------------------------",
-          "P01   No       No       Yes      No       Yes      No",
-          "P02   Yes      No       Yes      No       Yes      Yes",
-          "P03   No       Yes      Yes      No       Yes      No",
-          "P04   No       No       Yes      Yes      Yes      Yes",
-          "P05   No       No       Yes      No       No       No",
-          "P06   No       Yes      Yes      No       No       Yes",
-          "P07   No       Yes      Yes      No       Yes      No",
-          "P08   No       Yes      Yes      Yes      Yes      No",
-          "P09   Yes      No       Yes      Yes      No       Yes",
-          "P10   No       No       No       No       No       No",
-          "P11   No       Yes      Yes      Yes      No       No",
-          "P12   Yes      Yes      No       No       Yes      Yes",
-          "P13   No       Yes      No       Yes      No       No",
-          "P14   Yes      No       Yes      Yes      Yes      Yes",
-          "P15   No       Yes      No       No       No       No",
-          "P16   Yes      Yes      Yes      Yes      Yes      Yes",
-          "P17   No       No       Yes      No       No       No",
-          "P18   No       No       Yes      Yes      No       No",
-          "P19   No       No       No       No       No       No",
-          "P20   No       Yes      Yes      No       Yes      No",
-          "P21   No       Yes      Yes      No       Yes      Yes",
-        ],
-        answers: ["FLAG{DOSA_5.3}", "DOSA_5.3", "DOSA 5.3"],
-        hints: [
-          "Take one food at a time and split the 21 students into two groups: those who ate it and those who did not.",
-          "For each food, count how many in each group became ill, turn both into attack rates, then divide exposed by unexposed to get the RR. Calculate both attack rates before the RR, and repeat for all five foods.",
-          "DOSA: 5 of 5 who ate it were ill (100%) versus 3 of 16 who did not (19%), so RR = 5.3. The others are SAMBAR 0.9, VADA 2.2, COFFEE 1.6 and PAYASAM 2.7. The flag is `FLAG{DOSA_5.3}`.",
-        ],
-      },
-      {
-        // version 5
-        story: [
-          "An outbreak has hit students at a university biotechnology workshop. Several fell ill after a **common lunch**, and the team suspects that one of the five food items was contaminated. You are the investigation team.",
-          "",
-          "The records below list 22 students, which foods each one ate, and whether they became ill. To find the food most strongly associated with the outbreak, compare the **attack rates** of people who ate it and people who did not:",
-          "",
-          "- Attack rate (exposed) = ill people who **ate** the food ÷ all people who ate it × 100",
-          "- Attack rate (unexposed) = ill people who **did not eat** the food ÷ all people who did not eat it × 100",
-          "- Relative risk (RR) = attack rate (exposed) ÷ attack rate (unexposed)",
-          "",
-          "Work out the RR for **every** food. The food with the **highest RR** is the one most strongly associated with the outbreak in this data (an association, not absolute proof of cause).",
-          "",
-          "**Flag format:** `FLAG{FOOD_RR}` - the food's code in capitals exactly as printed in the table, then its RR rounded to **one decimal place** (for example `FLAG{NOODLES_3.2}`).",
-        ],
-        data: [
-          "PATIENT RECORDS (Yes = ate the food / became ill)",
-          "",
-          "ID    SUSHI    RAMEN    TOFU     TEA      MOCHI    ILL",
-          "------------------------------------------------------",
-          "P01   No       Yes      No       No       Yes      No",
-          "P02   Yes      Yes      Yes      Yes      No       No",
-          "P03   Yes      No       Yes      No       No       No",
-          "P04   Yes      No       No       Yes      Yes      Yes",
-          "P05   Yes      No       No       Yes      No       No",
-          "P06   No       No       No       Yes      No       Yes",
-          "P07   No       Yes      Yes      Yes      No       No",
-          "P08   Yes      No       No       Yes      No       Yes",
-          "P09   No       No       No       Yes      No       No",
-          "P10   No       Yes      No       Yes      Yes      Yes",
-          "P11   Yes      Yes      Yes      Yes      No       No",
-          "P12   No       No       No       Yes      No       Yes",
-          "P13   Yes      No       Yes      Yes      Yes      Yes",
-          "P14   Yes      No       Yes      Yes      Yes      Yes",
-          "P15   No       No       Yes      Yes      No       No",
-          "P16   Yes      Yes      No       Yes      No       No",
-          "P17   No       No       Yes      Yes      No       No",
-          "P18   No       Yes      Yes      Yes      Yes      Yes",
-          "P19   No       No       Yes      Yes      No       No",
-          "P20   Yes      Yes      No       No       Yes      Yes",
-          "P21   Yes      No       Yes      No       No       No",
-          "P22   Yes      No       Yes      No       No       No",
-        ],
-        answers: ["FLAG{MOCHI_4.3}", "MOCHI_4.3", "MOCHI 4.3"],
-        hints: [
-          "Take one food at a time and split the 22 students into two groups: those who ate it and those who did not.",
-          "For each food, count how many in each group became ill, turn both into attack rates, then divide exposed by unexposed to get the RR. Calculate both attack rates before the RR, and repeat for all five foods.",
-          "MOCHI: 6 of 7 who ate it were ill (86%) versus 3 of 15 who did not (20%), so RR = 4.3. The others are SUSHI 1.0, RAMEN 0.9, TOFU 0.4 and TEA 2.4. The flag is `FLAG{MOCHI_4.3}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "cafeteria",
+  "order": 5,
+  "title": "The Contaminated Cafeteria",
+  "domain": "Epidemiology",
+  "difficulty": "Medium",
+  "points": 250,
+  "story": [
+    "After a shared workshop lunch, **12 attendees** were followed up; **six became ill**. Five dishes may be linked to the outbreak.",
+    "",
+    "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
+    "",
+    "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
+    "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+    "",
+    "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
+  ],
+  "data": [
+    "PATIENT RECORDS  (Yes = ate dish / became ill)",
+    "",
+    "ID   NACHOS     TEA        BURGER     RICE       CAKE     ILL",
+    "-------------------------------------------------------------",
+    "P01  Yes        No         Yes        Yes        No       Yes",
+    "P02  Yes        No         Yes        Yes        Yes      Yes",
+    "P03  Yes        Yes        No         No         No       Yes",
+    "P04  No         No         Yes        Yes        Yes      Yes",
+    "P05  No         No         Yes        No         Yes      Yes",
+    "P06  No         Yes        Yes        Yes        No       Yes",
+    "P07  No         Yes        No         No         No       No",
+    "P08  No         Yes        Yes        Yes        Yes      No",
+    "P09  No         Yes        Yes        Yes        No       No",
+    "P10  No         Yes        Yes        Yes        Yes      No",
+    "P11  No         No         Yes        Yes        No       No",
+    "P12  No         No         No         No         No       No"
+  ],
+  "answers": [
+    "FLAG{NACHOS_3.0}",
+    "NACHOS_3.0",
+    "NACHOS 3.0"
+  ],
+  "hints": [
+    "For one dish, split the patient list into two groups: those who ate it and those who did not. Count the ill patients in each group.",
+    "Calculate an attack rate separately for both groups, then divide the exposed rate by the unexposed rate. Repeat for all five dishes.",
+    "The highest relative risk is for **NACHOS**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{NACHOS_3.0}`. Other dish RRs: BURGER 1.7, CAKE 1.4, RICE 1.0, TEA 0.5."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "story": [
+        "After a shared workshop lunch, **12 attendees** were followed up; **six became ill**. Five dishes may be linked to the outbreak.",
+        "",
+        "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
+        "",
+        "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
+        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "",
+        "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
+      ],
+      "data": [
+        "PATIENT RECORDS  (Yes = ate dish / became ill)",
+        "",
+        "ID   DUMPLINGS  JUICE      WRAP       NOODLES    FRUIT    ILL",
+        "-------------------------------------------------------------",
+        "P01  No         Yes        Yes        Yes        No       Yes",
+        "P02  Yes        Yes        No         No         No       Yes",
+        "P03  No         Yes        Yes        Yes        No       No",
+        "P04  Yes        No         Yes        Yes        No       Yes",
+        "P05  No         No         Yes        Yes        No       No",
+        "P06  No         No         Yes        No         Yes      Yes",
+        "P07  Yes        No         Yes        Yes        Yes      Yes",
+        "P08  No         Yes        Yes        Yes        Yes      No",
+        "P09  No         No         Yes        Yes        Yes      Yes",
+        "P10  No         No         No         No         No       No",
+        "P11  No         Yes        No         No         No       No",
+        "P12  No         Yes        Yes        Yes        Yes      No"
+      ],
+      "answers": [
+        "FLAG{DUMPLINGS_3.0}",
+        "DUMPLINGS_3.0",
+        "DUMPLINGS 3.0"
+      ],
+      "hints": [
+        "For one dish, split the patient list into two groups: those who ate it and those who did not. Count the ill patients in each group.",
+        "Calculate an attack rate separately for both groups, then divide the exposed rate by the unexposed rate. Repeat for all five dishes.",
+        "The highest relative risk is for **DUMPLINGS**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{DUMPLINGS_3.0}`. Other dish RRs: WRAP 1.7, FRUIT 1.4, NOODLES 1.0, JUICE 0.5."
+      ]
+    },
+    {
+      "story": [
+        "After a shared workshop lunch, **12 attendees** were followed up; **six became ill**. Five dishes may be linked to the outbreak.",
+        "",
+        "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
+        "",
+        "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
+        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "",
+        "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
+      ],
+      "data": [
+        "PATIENT RECORDS  (Yes = ate dish / became ill)",
+        "",
+        "ID   SANDWICH   SOUP       PASTA      SALAD      PUDDING  ILL",
+        "-------------------------------------------------------------",
+        "P01  No         Yes        Yes        Yes        Yes      No",
+        "P02  Yes        No         Yes        Yes        Yes      Yes",
+        "P03  No         Yes        No         No         No       No",
+        "P04  No         No         Yes        Yes        Yes      Yes",
+        "P05  No         No         No         No         No       No",
+        "P06  Yes        No         Yes        Yes        No       Yes",
+        "P07  No         Yes        Yes        Yes        No       No",
+        "P08  No         No         Yes        No         Yes      Yes",
+        "P09  No         No         Yes        Yes        No       No",
+        "P10  Yes        Yes        No         No         No       Yes",
+        "P11  No         Yes        Yes        Yes        Yes      No",
+        "P12  No         Yes        Yes        Yes        No       Yes"
+      ],
+      "answers": [
+        "FLAG{SANDWICH_3.0}",
+        "SANDWICH_3.0",
+        "SANDWICH 3.0"
+      ],
+      "hints": [
+        "For one dish, split the patient list into two groups: those who ate it and those who did not. Count the ill patients in each group.",
+        "Calculate an attack rate separately for both groups, then divide the exposed rate by the unexposed rate. Repeat for all five dishes.",
+        "The highest relative risk is for **SANDWICH**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{SANDWICH_3.0}`. Other dish RRs: PASTA 1.7, PUDDING 1.4, SALAD 1.0, SOUP 0.5."
+      ]
+    },
+    {
+      "story": [
+        "After a shared workshop lunch, **12 attendees** were followed up; **six became ill**. Five dishes may be linked to the outbreak.",
+        "",
+        "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
+        "",
+        "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
+        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "",
+        "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
+      ],
+      "data": [
+        "PATIENT RECORDS  (Yes = ate dish / became ill)",
+        "",
+        "ID   TACOS      LASSI      BIRYANI    PARATHA    KHEER    ILL",
+        "-------------------------------------------------------------",
+        "P01  No         No         Yes        No         Yes      Yes",
+        "P02  No         No         Yes        Yes        No       No",
+        "P03  Yes        Yes        No         No         No       Yes",
+        "P04  No         Yes        Yes        Yes        Yes      No",
+        "P05  Yes        No         Yes        Yes        No       Yes",
+        "P06  No         Yes        Yes        Yes        Yes      No",
+        "P07  No         Yes        Yes        Yes        No       Yes",
+        "P08  No         No         No         No         No       No",
+        "P09  Yes        No         Yes        Yes        Yes      Yes",
+        "P10  No         Yes        No         No         No       No",
+        "P11  No         No         Yes        Yes        Yes      Yes",
+        "P12  No         Yes        Yes        Yes        No       No"
+      ],
+      "answers": [
+        "FLAG{TACOS_3.0}",
+        "TACOS_3.0",
+        "TACOS 3.0"
+      ],
+      "hints": [
+        "For one dish, split the patient list into two groups: those who ate it and those who did not. Count the ill patients in each group.",
+        "Calculate an attack rate separately for both groups, then divide the exposed rate by the unexposed rate. Repeat for all five dishes.",
+        "The highest relative risk is for **TACOS**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{TACOS_3.0}`. Other dish RRs: BIRYANI 1.7, KHEER 1.4, PARATHA 1.0, LASSI 0.5."
+      ]
+    },
+    {
+      "story": [
+        "After a shared workshop lunch, **12 attendees** were followed up; **six became ill**. Five dishes may be linked to the outbreak.",
+        "",
+        "Use the patient records to identify the dish with the greatest relative risk (RR). Compare the people who ate each dish with those who did not.",
+        "",
+        "**Attack rate** = (ill people in a group ÷ total people in that group) × 100.",
+        "**Relative risk** = exposed attack rate ÷ unexposed attack rate.",
+        "",
+        "**Flag format:** `FLAG{DISH_RR}` - round RR to one decimal place."
+      ],
+      "data": [
+        "PATIENT RECORDS  (Yes = ate dish / became ill)",
+        "",
+        "ID   MOMO       COFFEE     IDLI       DOSA       HALWA    ILL",
+        "-------------------------------------------------------------",
+        "P01  No         Yes        Yes        Yes        Yes      No",
+        "P02  No         No         Yes        Yes        Yes      Yes",
+        "P03  Yes        No         Yes        Yes        No       Yes",
+        "P04  No         Yes        Yes        Yes        No       No",
+        "P05  No         Yes        Yes        Yes        No       Yes",
+        "P06  No         No         Yes        Yes        No       No",
+        "P07  Yes        Yes        No         No         No       Yes",
+        "P08  No         Yes        Yes        Yes        Yes      No",
+        "P09  No         No         Yes        No         Yes      Yes",
+        "P10  Yes        No         Yes        Yes        Yes      Yes",
+        "P11  No         No         No         No         No       No",
+        "P12  No         Yes        No         No         No       No"
+      ],
+      "answers": [
+        "FLAG{MOMO_3.0}",
+        "MOMO_3.0",
+        "MOMO 3.0"
+      ],
+      "hints": [
+        "For one dish, split the patient list into two groups: those who ate it and those who did not. Count the ill patients in each group.",
+        "Calculate an attack rate separately for both groups, then divide the exposed rate by the unexposed rate. Repeat for all five dishes.",
+        "The highest relative risk is for **MOMO**: 100.0% exposed attack rate ÷ 33.3% unexposed attack rate = 3.0. Submit `FLAG{MOMO_3.0}`. Other dish RRs: IDLI 1.7, HALWA 1.4, DOSA 1.0, COFFEE 0.5."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 6
-  {
-    id: "lost-contigs",
-    order: 6,
-    title: "The Lost Contigs",
-    domain: "Genomics",
-    difficulty: "Medium",
-    points: 250,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A sequencing laboratory has recovered DNA fragments from a damaged genome assembly, but all the information about their order was lost. Each fragment (a **contig**) has a unique ID.",
-      "",
-      "**How overlaps work:** when the end of one contig is identical to the start of another, the shared stretch shows which one follows. Example: `ATGCCGTT` ends with `CCGTT`, and `CCGTTAG` starts with `CCGTT`, so the second follows the first and together they read `ATGCCGTTAG`.",
-      "",
-      "- All sequences are written 5' → 3' - do **not** reverse-complement anything.",
-      "- A valid overlap is at least **3** identical bases: the end of one contig matching the start of the next.",
-      "- When two contigs can overlap in more than one way, use the **longest** overlap.",
-      "- Every contig is used **exactly once**, and the finished assembly is one continuous sequence. Exactly one order works.",
-      "",
-      "**Your mission:** put the six contig IDs in the correct order, from the 5' end of the genome to the 3' end.",
-      "",
-      "**Flag format:** `FLAG{ID_ID_ID_ID_ID_ID}` - the IDs in order, joined by underscores (for example `FLAG{S5_S2_S6_S1_S4_S3}`).",
-    ],
-    data: [
-      "SEQUENCING RECORDS (5'→3')",
-      "",
-      "S1  GATCCGCTCCCA",
-      "S2  TTAGGCAGGGCGATC",
-      "S3  AGGCCAAATTTGAT",
-      "S4  GATCGTGAGGAATCG",
-      "S5  ATCGAATAAGGC",
-      "S6  GATCTCTAGGATCG",
-    ],
-    answers: ["FLAG{S2_S6_S4_S5_S3_S1}", "S2_S6_S4_S5_S3_S1"],
-    hints: [
-      "Look for pairs where the end of one contig is identical to the start of another (at least 3 matching bases).",
-      "Build a chain by following the longest valid overlaps, and check that no contig is used twice. Several contigs can start with the same few bases, so test that the whole chain works. One contig has a start that no other contig's end matches - that is where the genome begins.",
-      "The order is S2 → S6 → S4 → S5 → S3 → S1 (overlaps of 4, 5, 4, 4, 3 bases), giving the 62-base sequence `TTAGGCAGGGCGATCTCTAGGATCGTGAGGAATCGAATAAGGCCAAATTTGATCCGCTCCCA`. The flag is `FLAG{S2_S6_S4_S5_S3_S1}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "SEQUENCING RECORDS (5'→3')",
-          "",
-          "S1  GAATTCATTCCATT",
-          "S2  GGGCACTCAGATTG",
-          "S3  TGCAGCTGGTGTG",
-          "S4  GTGCCCACGGAATT",
-          "S5  ATTGTAAGGGGCA",
-          "S6  ATTGGCAGGCTT",
-        ],
-        answers: ["FLAG{S3_S4_S1_S5_S2_S6}", "S3_S4_S1_S5_S2_S6"],
-        hints: [
-          "Look for pairs where the end of one contig is identical to the start of another (at least 3 matching bases).",
-          "Build a chain by following the longest valid overlaps, and check that no contig is used twice. Several contigs can start with the same few bases, so test that the whole chain works. One contig has a start that no other contig's end matches - that is where the genome begins.",
-          "The order is S3 → S4 → S1 → S5 → S2 → S6 (overlaps of 3, 5, 3, 5, 4 bases), giving the 60-base sequence `TGCAGCTGGTGTGCCCACGGAATTCATTCCATTGTAAGGGGCACTCAGATTGGCAGGCTT`. The flag is `FLAG{S3_S4_S1_S5_S2_S6}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "SEQUENCING RECORDS (5'→3')",
-          "",
-          "S1  TTTATCGGAGTAG",
-          "S2  AGTAGGGGTTTTAT",
-          "S3  AGTGTGTGGTAGA",
-          "S4  CGAAACAAGAGT",
-          "S5  GTAGAAATACCC",
-          "S6  ACCCGCACTAAAGTA",
-        ],
-        answers: ["FLAG{S4_S3_S5_S6_S2_S1}", "S4_S3_S5_S6_S2_S1"],
-        hints: [
-          "Look for pairs where the end of one contig is identical to the start of another (at least 3 matching bases).",
-          "Build a chain by following the longest valid overlaps, and check that no contig is used twice. Several contigs can start with the same few bases, so test that the whole chain works. One contig has a start that no other contig's end matches - that is where the genome begins.",
-          "The order is S4 → S3 → S5 → S6 → S2 → S1 (overlaps of 3, 5, 4, 4, 5 bases), giving the 58-base sequence `CGAAACAAGAGTGTGTGGTAGAAATACCCGCACTAAAGTAGGGGTTTTATCGGAGTAG`. The flag is `FLAG{S4_S3_S5_S6_S2_S1}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "SEQUENCING RECORDS (5'→3')",
-          "",
-          "S1  GGGCGAATAAAA",
-          "S2  TCCAAGAAGGGGGC",
-          "S3  CCCCCCGTTTCC",
-          "S4  TCCAAGCAACCCCC",
-          "S5  CAGACGCCTGGG",
-          "S6  GGGGGCAGGTCCAA",
-        ],
-        answers: ["FLAG{S5_S6_S4_S3_S2_S1}", "S5_S6_S4_S3_S2_S1"],
-        hints: [
-          "Look for pairs where the end of one contig is identical to the start of another (at least 3 matching bases).",
-          "Build a chain by following the longest valid overlaps, and check that no contig is used twice. Several contigs can start with the same few bases, so test that the whole chain works. One contig has a start that no other contig's end matches - that is where the genome begins.",
-          "The order is S5 → S6 → S4 → S3 → S2 → S1 (overlaps of 3, 5, 5, 3, 4 bases), giving the 58-base sequence `CAGACGCCTGGGGGCAGGTCCAAGCAACCCCCCGTTTCCAAGAAGGGGGCGAATAAAA`. The flag is `FLAG{S5_S6_S4_S3_S2_S1}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "SEQUENCING RECORDS (5'→3')",
-          "",
-          "S1  TTTAGGTTAAAA",
-          "S2  ATTTTACTCATTTCT",
-          "S3  ATAAAGCTCGCG",
-          "S4  AGCAGTTTATTT",
-          "S5  TCGCGATTATTT",
-          "S6  TTTCTTCCCATA",
-        ],
-        answers: ["FLAG{S4_S2_S6_S3_S5_S1}", "S4_S2_S6_S3_S5_S1"],
-        hints: [
-          "Look for pairs where the end of one contig is identical to the start of another (at least 3 matching bases).",
-          "Build a chain by following the longest valid overlaps, and check that no contig is used twice. Several contigs can start with the same few bases, so test that the whole chain works. One contig has a start that no other contig's end matches - that is where the genome begins.",
-          "The order is S4 → S2 → S6 → S3 → S5 → S1 (overlaps of 4, 5, 3, 5, 3 bases), giving the 55-base sequence `AGCAGTTTATTTTACTCATTTCTTCCCATAAAGCTCGCGATTATTTAGGTTAAAA`. The flag is `FLAG{S4_S2_S6_S3_S5_S1}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "lost-contigs",
+  "order": 6,
+  "title": "The Lost Contigs",
+  "domain": "Bioinformatics",
+  "difficulty": "Medium",
+  "points": 250,
+  "story": [
+    "Six DNA contigs from one **linear** molecule have lost their assembly order. All sequences are already written 5′→3′.",
+    "",
+    "Join two contigs only when the **last three bases** of one exactly match the **first three bases** of the next. Use every contig once. There is one complete valid order.",
+    "",
+    "**Flag format:** `FLAG{S1_S2_S3_S4_S5_S6}` - enter the contig IDs in order, separated by underscores."
+  ],
+  "data": [
+    "SEQUENCING RECORDS  (all sequences are 5′→3′)",
+    "",
+    "S1  TTCCGCAGCCCG",
+    "S2  CCCACATGCAGG",
+    "S3  GGTCTAGAGTAC",
+    "S4  CTGCAACTCCCC",
+    "S5  CCGACAATGCTG",
+    "S6  TACTTGTAATTC"
+  ],
+  "answers": [
+    "FLAG{S3_S6_S1_S5_S4_S2}",
+    "S3_S6_S1_S5_S4_S2"
+  ],
+  "hints": [
+    "Make two short lists for the six IDs: each contig’s first three bases and its last three bases. Look for exact matches between the lists.",
+    "The first contig has a starting triplet that no other contig ends with. Start there, then follow the matching triplet from one contig to the next.",
+    "The unique order is `S3 → S6 → S1 → S5 → S4 → S2`. Submit `FLAG{S3_S6_S1_S5_S4_S2}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "SEQUENCING RECORDS  (all sequences are 5′→3′)",
+        "",
+        "S1  CCAACTCTCTGA",
+        "S2  GATCGGCAACCA",
+        "S3  GTCAGTCTTAAA",
+        "S4  AAAGAAGACTCG",
+        "S5  TCGGCCCGAGAT",
+        "S6  GGACTCCGAGTC"
+      ],
+      "answers": [
+        "FLAG{S6_S3_S4_S5_S2_S1}",
+        "S6_S3_S4_S5_S2_S1"
+      ],
+      "hints": [
+        "Make two short lists for the six IDs: each contig’s first three bases and its last three bases. Look for exact matches between the lists.",
+        "The first contig has a starting triplet that no other contig ends with. Start there, then follow the matching triplet from one contig to the next.",
+        "The unique order is `S6 → S3 → S4 → S5 → S2 → S1`. Submit `FLAG{S6_S3_S4_S5_S2_S1}`."
+      ]
+    },
+    {
+      "data": [
+        "SEQUENCING RECORDS  (all sequences are 5′→3′)",
+        "",
+        "S1  TTGGGAACGGTA",
+        "S2  TATTGTCTGAAA",
+        "S3  GTAAGTAGCCTG",
+        "S4  AAACCGTCCTTG",
+        "S5  CTGCCGATACAA",
+        "S6  GCTAGTAATTAT"
+      ],
+      "answers": [
+        "FLAG{S6_S2_S4_S1_S3_S5}",
+        "S6_S2_S4_S1_S3_S5"
+      ],
+      "hints": [
+        "Make two short lists for the six IDs: each contig’s first three bases and its last three bases. Look for exact matches between the lists.",
+        "The first contig has a starting triplet that no other contig ends with. Start there, then follow the matching triplet from one contig to the next.",
+        "The unique order is `S6 → S2 → S4 → S1 → S3 → S5`. Submit `FLAG{S6_S2_S4_S1_S3_S5}`."
+      ]
+    },
+    {
+      "data": [
+        "SEQUENCING RECORDS  (all sequences are 5′→3′)",
+        "",
+        "S1  GGTAAGCCAGCG",
+        "S2  GACAGTTGTATC",
+        "S3  GCGTAGCCGTGT",
+        "S4  GGGTCTCAGCCT",
+        "S5  CCTCCGAAGGAC",
+        "S6  TGTAGGGCAGGG"
+      ],
+      "answers": [
+        "FLAG{S1_S3_S6_S4_S5_S2}",
+        "S1_S3_S6_S4_S5_S2"
+      ],
+      "hints": [
+        "Make two short lists for the six IDs: each contig’s first three bases and its last three bases. Look for exact matches between the lists.",
+        "The first contig has a starting triplet that no other contig ends with. Start there, then follow the matching triplet from one contig to the next.",
+        "The unique order is `S1 → S3 → S6 → S4 → S5 → S2`. Submit `FLAG{S1_S3_S6_S4_S5_S2}`."
+      ]
+    },
+    {
+      "data": [
+        "SEQUENCING RECORDS  (all sequences are 5′→3′)",
+        "",
+        "S1  CGTTAAGACGTT",
+        "S2  GTTGTGCTGTGT",
+        "S3  CGCCTGGGGGTG",
+        "S4  GTGAGTCCACGT",
+        "S5  CATCGATTGCAC",
+        "S6  CACATCCGTCGC"
+      ],
+      "answers": [
+        "FLAG{S5_S6_S3_S4_S1_S2}",
+        "S5_S6_S3_S4_S1_S2"
+      ],
+      "hints": [
+        "Make two short lists for the six IDs: each contig’s first three bases and its last three bases. Look for exact matches between the lists.",
+        "The first contig has a starting triplet that no other contig ends with. Start there, then follow the matching triplet from one contig to the next.",
+        "The unique order is `S5 → S6 → S3 → S4 → S1 → S2`. Submit `FLAG{S5_S6_S3_S4_S1_S2}`."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 7
-  {
-    id: "lac-operon",
-    order: 7,
-    title: "The Lac Operon Laboratory",
-    domain: "Gene Regulation",
-    difficulty: "Medium",
-    points: 200,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A researcher is studying the **lac operon** in *E. coli*, which holds the genes for using lactose. In five different culture conditions, decide whether the enzyme **beta-galactosidase** is produced.",
-      "",
-      "**How the lac operon works (this challenge's simplified model):**",
-      "",
-      "- **The repressor:** when lactose is absent, the lac repressor binds the operator and blocks transcription.",
-      "- **The inducer:** when lactose is present, a lactose-derived molecule called allolactose binds the repressor, so it no longer blocks the operator.",
-      "- **The promoter:** the DNA region where RNA polymerase binds to start transcription.",
-      "- **Glucose:** when glucose is absent, cAMP rises and CAP-cAMP helps activate transcription. When glucose is present, strong CAP-cAMP activation is missing.",
-      "- **Rule for this challenge:** count the gene as **ON only when lactose is present AND glucose is absent**. In every other combination it is OFF.",
-      "",
-      "**Your mission:** for each stage write **1** if beta-galactosidase is produced and **0** if it is not, then join the five digits in stage order.",
-      "",
-      "**Flag format:** `FLAG{FIVE_DIGITS}` (for example `FLAG{10101}`).",
-    ],
-    data: [
-      "CULTURE CONDITIONS",
-      "",
-      "STAGE   LACTOSE PRESENT?   GLUCOSE PRESENT?",
-      "-----   ----------------   -----------------",
-      "  1     Yes                Yes",
-      "  2     Yes                No",
-      "  3     No                 No",
-      "  4     No                 Yes",
-      "  5     Yes                No",
-    ],
-    answers: ["FLAG{01001}", "01001"],
-    hints: [
-      "For each stage, first decide whether the repressor is blocking transcription - that depends only on lactose.",
-      "Then look at glucose: even when the repressor is lifted, strong activation needs glucose to be absent. The gene is ON only when both conditions are met. Treat each stage on its own.",
-      "Stages 1 to 5 give 0, 1, 0, 0, 1, so the flag is `FLAG{01001}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "CULTURE CONDITIONS",
-          "",
-          "STAGE   LACTOSE PRESENT?   GLUCOSE PRESENT?",
-          "-----   ----------------   -----------------",
-          "  1     Yes                No",
-          "  2     Yes                Yes",
-          "  3     No                 No",
-          "  4     No                 Yes",
-          "  5     No                 No",
-        ],
-        answers: ["FLAG{10000}", "10000"],
-        hints: [
-          "For each stage, first decide whether the repressor is blocking transcription - that depends only on lactose.",
-          "Then look at glucose: even when the repressor is lifted, strong activation needs glucose to be absent. The gene is ON only when both conditions are met. Treat each stage on its own.",
-          "Stages 1 to 5 give 1, 0, 0, 0, 0, so the flag is `FLAG{10000}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "CULTURE CONDITIONS",
-          "",
-          "STAGE   LACTOSE PRESENT?   GLUCOSE PRESENT?",
-          "-----   ----------------   -----------------",
-          "  1     Yes                No",
-          "  2     Yes                Yes",
-          "  3     No                 No",
-          "  4     No                 Yes",
-          "  5     Yes                No",
-        ],
-        answers: ["FLAG{10001}", "10001"],
-        hints: [
-          "For each stage, first decide whether the repressor is blocking transcription - that depends only on lactose.",
-          "Then look at glucose: even when the repressor is lifted, strong activation needs glucose to be absent. The gene is ON only when both conditions are met. Treat each stage on its own.",
-          "Stages 1 to 5 give 1, 0, 0, 0, 1, so the flag is `FLAG{10001}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "CULTURE CONDITIONS",
-          "",
-          "STAGE   LACTOSE PRESENT?   GLUCOSE PRESENT?",
-          "-----   ----------------   -----------------",
-          "  1     Yes                Yes",
-          "  2     No                 Yes",
-          "  3     No                 No",
-          "  4     No                 Yes",
-          "  5     Yes                No",
-        ],
-        answers: ["FLAG{00001}", "00001"],
-        hints: [
-          "For each stage, first decide whether the repressor is blocking transcription - that depends only on lactose.",
-          "Then look at glucose: even when the repressor is lifted, strong activation needs glucose to be absent. The gene is ON only when both conditions are met. Treat each stage on its own.",
-          "Stages 1 to 5 give 0, 0, 0, 0, 1, so the flag is `FLAG{00001}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "CULTURE CONDITIONS",
-          "",
-          "STAGE   LACTOSE PRESENT?   GLUCOSE PRESENT?",
-          "-----   ----------------   -----------------",
-          "  1     Yes                No",
-          "  2     No                 No",
-          "  3     Yes                No",
-          "  4     Yes                Yes",
-          "  5     No                 Yes",
-        ],
-        answers: ["FLAG{10100}", "10100"],
-        hints: [
-          "For each stage, first decide whether the repressor is blocking transcription - that depends only on lactose.",
-          "Then look at glucose: even when the repressor is lifted, strong activation needs glucose to be absent. The gene is ON only when both conditions are met. Treat each stage on its own.",
-          "Stages 1 to 5 give 1, 0, 1, 0, 0, so the flag is `FLAG{10100}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "lac-operon",
+  "order": 7,
+  "title": "The Lac Operon Laboratory",
+  "domain": "Gene Regulation",
+  "difficulty": "Medium",
+  "points": 200,
+  "story": [
+    "Five *E. coli* cultures were grown under different sugar conditions. The lab measures whether each culture produces **beta-galactosidase**.",
+    "",
+    "The lac operon is a group of *E. coli* genes used to process lactose. A repressor can block transcription by binding the operator. Lactose removes that block, while RNA polymerase binds the promoter to start transcription. When glucose is present, CAP-cAMP does not provide strong activation. For this puzzle, count beta-galactosidase as ON **only when lactose is present and glucose is absent**; all other conditions are OFF.",
+    "",
+    "For each culture, write `1` if the enzyme is produced and `0` if it is not. Read stages A–E in order.",
+    "",
+    "**Flag format:** `FLAG{FIVE_DIGITS}`."
+  ],
+  "data": [
+    "FIVE CULTURE OBSERVATIONS",
+    "",
+    "STAGE A — Both lactose and glucose were added to the fresh growth medium before inoculation. The incubation temperature was held at 37 °C.",
+    "STAGE B — Lactose was the sole sugar added to the medium; glucose was omitted. The same bacterial strain and aeration were used.",
+    "STAGE C — The culture was maintained in sugar-free basal medium, with neither lactose nor glucose added. Growth was monitored for the same interval.",
+    "STAGE D — Glucose was supplied as the carbon source, and no lactose was added. The inoculum was taken from the same starter culture.",
+    "STAGE E — The culture received lactose, while the glucose supplement was withheld. Culture volume was kept constant."
+  ],
+  "answers": [
+    "FLAG{01001}",
+    "01001"
+  ],
+  "hints": [
+    "Translate each lab note into two facts: was lactose added, and was glucose added? Phrases such as “sole sugar” and “sugar-free” are useful.",
+    "A culture with glucose cannot be ON in this model. A culture without lactose also stays OFF. Look for the stages that meet both requirements.",
+    "Stages A–E give beta-galactosidase states `01001`. Submit `FLAG{01001}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "FIVE CULTURE OBSERVATIONS",
+        "",
+        "STAGE A — Lactose was the sole sugar added to the medium; glucose was omitted. The incubation temperature was held at 37 °C.",
+        "STAGE B — Both lactose and glucose were added to the fresh growth medium before inoculation. The same bacterial strain and aeration were used.",
+        "STAGE C — Glucose was supplied as the carbon source, and no lactose was added. Growth was monitored for the same interval.",
+        "STAGE D — The culture was maintained in sugar-free basal medium, with neither lactose nor glucose added. The inoculum was taken from the same starter culture.",
+        "STAGE E — The broth contained a mixture of lactose and glucose as carbon sources. Culture volume was kept constant."
+      ],
+      "answers": [
+        "FLAG{10000}",
+        "10000"
+      ],
+      "hints": [
+        "Translate each lab note into two facts: was lactose added, and was glucose added? Phrases such as “sole sugar” and “sugar-free” are useful.",
+        "A culture with glucose cannot be ON in this model. A culture without lactose also stays OFF. Look for the stages that meet both requirements.",
+        "Stages A–E give beta-galactosidase states `10000`. Submit `FLAG{10000}`."
+      ]
+    },
+    {
+      "data": [
+        "FIVE CULTURE OBSERVATIONS",
+        "",
+        "STAGE A — Both lactose and glucose were added to the fresh growth medium before inoculation. The incubation temperature was held at 37 °C.",
+        "STAGE B — Glucose was supplied as the carbon source, and no lactose was added. The same bacterial strain and aeration were used.",
+        "STAGE C — Lactose was the sole sugar added to the medium; glucose was omitted. Growth was monitored for the same interval.",
+        "STAGE D — The culture was maintained in sugar-free basal medium, with neither lactose nor glucose added. The inoculum was taken from the same starter culture.",
+        "STAGE E — The culture received lactose, while the glucose supplement was withheld. Culture volume was kept constant."
+      ],
+      "answers": [
+        "FLAG{00101}",
+        "00101"
+      ],
+      "hints": [
+        "Translate each lab note into two facts: was lactose added, and was glucose added? Phrases such as “sole sugar” and “sugar-free” are useful.",
+        "A culture with glucose cannot be ON in this model. A culture without lactose also stays OFF. Look for the stages that meet both requirements.",
+        "Stages A–E give beta-galactosidase states `00101`. Submit `FLAG{00101}`."
+      ]
+    },
+    {
+      "data": [
+        "FIVE CULTURE OBSERVATIONS",
+        "",
+        "STAGE A — The culture was maintained in sugar-free basal medium, with neither lactose nor glucose added. The incubation temperature was held at 37 °C.",
+        "STAGE B — Lactose was the sole sugar added to the medium; glucose was omitted. The same bacterial strain and aeration were used.",
+        "STAGE C — Glucose was supplied as the carbon source, and no lactose was added. Growth was monitored for the same interval.",
+        "STAGE D — Both lactose and glucose were added to the fresh growth medium before inoculation. The inoculum was taken from the same starter culture.",
+        "STAGE E — No lactose or glucose was supplied to this culture during the observation period. Culture volume was kept constant."
+      ],
+      "answers": [
+        "FLAG{01000}",
+        "01000"
+      ],
+      "hints": [
+        "Translate each lab note into two facts: was lactose added, and was glucose added? Phrases such as “sole sugar” and “sugar-free” are useful.",
+        "A culture with glucose cannot be ON in this model. A culture without lactose also stays OFF. Look for the stages that meet both requirements.",
+        "Stages A–E give beta-galactosidase states `01000`. Submit `FLAG{01000}`."
+      ]
+    },
+    {
+      "data": [
+        "FIVE CULTURE OBSERVATIONS",
+        "",
+        "STAGE A — Lactose was the sole sugar added to the medium; glucose was omitted. The incubation temperature was held at 37 °C.",
+        "STAGE B — The culture was maintained in sugar-free basal medium, with neither lactose nor glucose added. The same bacterial strain and aeration were used.",
+        "STAGE C — Both lactose and glucose were added to the fresh growth medium before inoculation. Growth was monitored for the same interval.",
+        "STAGE D — The culture received lactose, while the glucose supplement was withheld. The inoculum was taken from the same starter culture.",
+        "STAGE E — Glucose was supplied as the carbon source, and no lactose was added. Culture volume was kept constant."
+      ],
+      "answers": [
+        "FLAG{10010}",
+        "10010"
+      ],
+      "hints": [
+        "Translate each lab note into two facts: was lactose added, and was glucose added? Phrases such as “sole sugar” and “sugar-free” are useful.",
+        "A culture with glucose cannot be ON in this model. A culture without lactose also stays OFF. Look for the stages that meet both requirements.",
+        "Stages A–E give beta-galactosidase states `10010`. Submit `FLAG{10010}`."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 8
-  {
-    id: "inheritance",
-    order: 8,
-    title: "The Inheritance Investigation",
-    domain: "Human Genetics",
-    difficulty: "Hard",
-    points: 350,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A genetics laboratory has found a suspected inherited disorder in one family. Below you have the family **pedigree**, an **inheritance guide**, and a **database** of 20 candidate disorders.",
-      "",
-      "**Clue from the laboratory:** the affected boys develop **progressive muscle weakness** in early childhood.",
-      "",
-      "**Your mission:** find the disorder that fits the pedigree **and** the clue, then calculate the probability that the **next child of II-3 and II-4** (symbol `<?>`) will be affected.",
-      "",
-      "Assume that this child is equally likely to be a boy or a girl, that II-3 is a confirmed carrier and II-4 is unaffected, and that no new mutations occur. Give the probability **per pregnancy, for a child whose sex is not yet known**.",
-      "",
-      "**Flag format:** `FLAG{DISEASE_NAME_PROBABILITY}` - the disease name in capitals with underscores for spaces, then the probability with a % sign (for example `FLAG{NAME_OF_DISEASE_50%}`).",
-    ],
-    data: [
-      "PEDIGREE",
-      "",
-      "GEN I                [ ]=========(/)",
-      "                     I-1         I-2",
-      "                            |",
-      "        +-----------+-------+---+",
-      "        |           |           |",
-      "GEN II [#]         [ ]         (/)=========[ ]",
-      "       II-1        II-2        II-3    |   II-4",
-      "                          +---------+--+------+---------+",
-      "                          |         |         |         |",
-      "GEN III                  [#]       (/)       [ ]       <?>",
-      "                        III-1     III-2     III-3     III-4",
-      "",
-      "[ ] male    ( ) female    [#] (#) affected    <?> expected child, sex unknown",
-      "[/] (/) carrier: unaffected, but carries the variant",
-      "Unaffected people with no / mark were tested: they do NOT carry the variant.",
-      "= joins a couple; | and + lines lead to their children.",
-      "",
-      "INHERITANCE GUIDE",
-      "",
-      ...INHERITANCE_GUIDE,
-      "",
-      "DISEASE DATABASE (20 disorders)",
-      "Patterns: AD, AR, XLD, XLR = see the guide; MITO = mitochondrial",
-      "Simplified for this challenge: every disorder is treated as fully penetrant.",
-      "",
-      ...DISEASE_DATABASE,
-    ],
-    answers: ["FLAG{DUCHENNE_MUSCULAR_DYSTROPHY_25%}", "DUCHENNE_MUSCULAR_DYSTROPHY_25%", "DUCHENNE MUSCULAR DYSTROPHY 25%", "FLAG{DUCHENNE MUSCULAR DYSTROPHY 25%}"],
-    hints: [
-      "Look at who is affected, in which generations and in which sex, and compare it with the transmission rules in the guide. Remember that (/) and [/] people are unaffected carriers, and that unmarked people carry nothing.",
-      "Use the guide to fix the parents' genotypes (II-3 is a carrier, II-4 is unaffected and not a carrier), then compare the clue with the disorders of that inheritance pattern in the database. Several diseases share the clue, but only one of them follows this pattern.",
-      "The pattern is X-linked recessive. Three diseases in the database involve muscle weakness, but only **Duchenne muscular dystrophy** (DMD gene) is X-linked recessive. The cross is carrier mother (X^D X^d) × unaffected father (X^D Y): 50% of sons are affected, no daughters are, so 25% of all children. The flag is `FLAG{DUCHENNE_MUSCULAR_DYSTROPHY_25%}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        story: [
-          "A genetics laboratory has found a suspected inherited disorder in one family. Below you have the family **pedigree**, an **inheritance guide**, and a **database** of 20 candidate disorders.",
-          "",
-          "**Clue from the laboratory:** affected people have anemia because their **red cells** are abnormal.",
-          "",
-          "**Your mission:** find the disorder that fits the pedigree **and** the clue, then calculate the probability that the **next child of II-3 and II-4** (symbol `<?>`) will be affected.",
-          "",
-          "Assume that this child is equally likely to be a boy or a girl, that II-3 and II-4 are both confirmed carriers, and that no new mutations occur. Give the probability **per pregnancy, for a child whose sex is not yet known**.",
-          "",
-          "**Flag format:** `FLAG{DISEASE_NAME_PROBABILITY}` - the disease name in capitals with underscores for spaces, then the probability with a % sign (for example `FLAG{NAME_OF_DISEASE_50%}`).",
-        ],
-        data: [
-          "PEDIGREE",
-          "",
-          "GEN I                [/]=========(/)",
-          "                     I-1         I-2",
-          "                            |",
-          "        +-----------+-------+---+",
-          "        |           |           |",
-          "GEN II (#)         [ ]         [/]=========(/)",
-          "       II-1        II-2        II-3    |   II-4",
-          "                          +---------+--+------+---------+",
-          "                          |         |         |         |",
-          "GEN III                  (#)       [/]       ( )       <?>",
-          "                        III-1     III-2     III-3     III-4",
-          "",
-          "[ ] male    ( ) female    [#] (#) affected    <?> expected child, sex unknown",
-          "[/] (/) carrier: unaffected, but carries the variant",
-          "Unaffected people with no / mark were tested: they do NOT carry the variant.",
-          "= joins a couple; | and + lines lead to their children.",
-          "",
-          "INHERITANCE GUIDE",
-          "",
-          ...INHERITANCE_GUIDE,
-          "",
-          "DISEASE DATABASE (20 disorders)",
-          "Patterns: AD, AR, XLD, XLR = see the guide; MITO = mitochondrial",
-          "Simplified for this challenge: every disorder is treated as fully penetrant.",
-          "",
-          ...DISEASE_DATABASE,
-        ],
-        answers: ["FLAG{SICKLE_CELL_DISEASE_25%}", "SICKLE_CELL_DISEASE_25%", "SICKLE CELL DISEASE 25%", "FLAG{SICKLE CELL DISEASE 25%}"],
-        hints: [
-          "Look at who is affected, in which generations and in which sex, and compare it with the transmission rules in the guide. Remember that (/) and [/] people are unaffected carriers, and that unmarked people carry nothing.",
-          "Use the guide to fix the parents' genotypes (II-3 and II-4 are both carriers), then compare the clue with the disorders of that inheritance pattern in the database. Several diseases share the clue, but only one of them follows this pattern.",
-          "The pattern is autosomal recessive: the affected daughters have unaffected carrier parents, and carriers are shown in both sexes (an X-linked disorder cannot have an unaffected male carrier). Two diseases in the database involve red cells, but only **Sickle cell disease** (HBB gene) is autosomal recessive. The cross is carrier × carrier (Aa × Aa): 1 child in 4 is aa, so 25% per pregnancy. The flag is `FLAG{SICKLE_CELL_DISEASE_25%}`.",
-        ],
-      },
-      {
-        // version 3
-        story: [
-          "A genetics laboratory has found a suspected inherited disorder in one family. Below you have the family **pedigree**, an **inheritance guide**, and a **database** of 20 candidate disorders.",
-          "",
-          "**Clue from the laboratory:** affected people have noticeable **skin** abnormalities.",
-          "",
-          "**Your mission:** find the disorder that fits the pedigree **and** the clue, then calculate the probability that the **next child of II-3 and II-4** (symbol `<?>`) will be affected.",
-          "",
-          "Assume that the affected parent II-3 has one copy of the variant, that II-4 is unaffected, that this child is equally likely to be a boy or a girl, and that no new mutations occur. Give the probability **per pregnancy, for a child whose sex is not yet known**.",
-          "",
-          "**Flag format:** `FLAG{DISEASE_NAME_PROBABILITY}` - the disease name in capitals with underscores for spaces, then the probability with a % sign (for example `FLAG{NAME_OF_DISEASE_50%}`).",
-        ],
-        data: [
-          "PEDIGREE",
-          "",
-          "GEN I                [#]=========( )",
-          "                     I-1         I-2",
-          "                            |",
-          "        +-----------+-------+---+",
-          "        |           |           |",
-          "GEN II (#)         [ ]         [#]=========( )",
-          "       II-1        II-2        II-3    |   II-4",
-          "                          +---------+--+------+---------+",
-          "                          |         |         |         |",
-          "GEN III                  [#]       ( )       (#)       <?>",
-          "                        III-1     III-2     III-3     III-4",
-          "",
-          "[ ] male    ( ) female    [#] (#) affected    <?> expected child, sex unknown",
-          "[/] (/) carrier: unaffected, but carries the variant",
-          "Unaffected people with no / mark were tested: they do NOT carry the variant.",
-          "= joins a couple; | and + lines lead to their children.",
-          "",
-          "INHERITANCE GUIDE",
-          "",
-          ...INHERITANCE_GUIDE,
-          "",
-          "DISEASE DATABASE (20 disorders)",
-          "Patterns: AD, AR, XLD, XLR = see the guide; MITO = mitochondrial",
-          "Simplified for this challenge: every disorder is treated as fully penetrant.",
-          "",
-          ...DISEASE_DATABASE,
-        ],
-        answers: ["FLAG{NEUROFIBROMATOSIS_TYPE_1_50%}", "NEUROFIBROMATOSIS_TYPE_1_50%", "NEUROFIBROMATOSIS TYPE 1 50%", "FLAG{NEUROFIBROMATOSIS TYPE 1 50%}"],
-        hints: [
-          "Look at who is affected, in which generations and in which sex, and compare it with the transmission rules in the guide. Remember that (/) and [/] people are unaffected carriers, and that unmarked people carry nothing.",
-          "Use the guide to fix the parents' genotypes (II-3 is affected with one copy of the variant, II-4 is unaffected), then compare the clue with the disorders of that inheritance pattern in the database. Several diseases share the clue, but only one of them follows this pattern.",
-          "The pattern is autosomal dominant: every affected person has an affected parent, the disorder passes from father to son, and there are no unaffected carriers. Two diseases in the database involve the skin, but only **Neurofibromatosis type 1** (NF1 gene) is autosomal dominant. The cross is affected (Aa) × unaffected (aa): half of the children inherit the variant, so 50%. The flag is `FLAG{NEUROFIBROMATOSIS_TYPE_1_50%}`.",
-        ],
-      },
-      {
-        // version 4
-        story: [
-          "A genetics laboratory has found a suspected inherited disorder in one family. Below you have the family **pedigree**, an **inheritance guide**, and a **database** of 20 candidate disorders.",
-          "",
-          "**Clue from the laboratory:** affected children develop **intellectual** disability.",
-          "",
-          "**Your mission:** find the disorder that fits the pedigree **and** the clue, then calculate the probability that the **next child of II-3 and II-4** (symbol `<?>`) will be affected.",
-          "",
-          "Assume that II-3 is affected and II-4 is a confirmed carrier, that this child is equally likely to be a boy or a girl, and that no new mutations occur. Give the probability **per pregnancy, for a child whose sex is not yet known**.",
-          "",
-          "**Flag format:** `FLAG{DISEASE_NAME_PROBABILITY}` - the disease name in capitals with underscores for spaces, then the probability with a % sign (for example `FLAG{NAME_OF_DISEASE_50%}`).",
-        ],
-        data: [
-          "PEDIGREE",
-          "",
-          "GEN I                [/]=========(/)",
-          "                     I-1         I-2",
-          "                            |",
-          "        +-----------+-------+---+",
-          "        |           |           |",
-          "GEN II [ ]         (/)         [#]=========(/)",
-          "       II-1        II-2        II-3    |   II-4",
-          "                          +---------+--+------+---------+",
-          "                          |         |         |         |",
-          "GEN III                  (#)       [/]       (/)       <?>",
-          "                        III-1     III-2     III-3     III-4",
-          "",
-          "[ ] male    ( ) female    [#] (#) affected    <?> expected child, sex unknown",
-          "[/] (/) carrier: unaffected, but carries the variant",
-          "Unaffected people with no / mark were tested: they do NOT carry the variant.",
-          "= joins a couple; | and + lines lead to their children.",
-          "",
-          "INHERITANCE GUIDE",
-          "",
-          ...INHERITANCE_GUIDE,
-          "",
-          "DISEASE DATABASE (20 disorders)",
-          "Patterns: AD, AR, XLD, XLR = see the guide; MITO = mitochondrial",
-          "Simplified for this challenge: every disorder is treated as fully penetrant.",
-          "",
-          ...DISEASE_DATABASE,
-        ],
-        answers: ["FLAG{PHENYLKETONURIA_50%}", "PHENYLKETONURIA_50%", "PHENYLKETONURIA 50%", "FLAG{PHENYLKETONURIA 50%}"],
-        hints: [
-          "Look at who is affected, in which generations and in which sex, and compare it with the transmission rules in the guide. Remember that (/) and [/] people are unaffected carriers, and that unmarked people carry nothing.",
-          "Use the guide to fix the parents' genotypes (II-3 is affected, II-4 is a carrier), then compare the clue with the disorders of that inheritance pattern in the database. Several diseases share the clue, but only one of them follows this pattern.",
-          "The pattern is autosomal recessive: the affected father II-3 has two unaffected carrier parents, and carrier men exist (an X-linked disorder cannot have an unaffected male carrier). Two diseases in the database involve intellectual disability, but only **Phenylketonuria** (PAH gene) is autosomal recessive. The cross is affected (aa) × carrier (Aa): half of the children are aa, so 50%. The flag is `FLAG{PHENYLKETONURIA_50%}`.",
-        ],
-      },
-      {
-        // version 5
-        story: [
-          "A genetics laboratory has found a suspected inherited disorder in one family. Below you have the family **pedigree**, an **inheritance guide**, and a **database** of 20 candidate disorders.",
-          "",
-          "**Clue from the laboratory:** affected people have a blood problem involving their **red cells**.",
-          "",
-          "**Your mission:** find the disorder that fits the pedigree **and** the clue, then calculate the probability that the **next child of II-3 and II-4** (symbol `<?>`) will be affected.",
-          "",
-          "Assume that II-3 is a confirmed carrier and II-4 is unaffected, that no new mutations occur, and that an ultrasound shows the next child is a **boy**. Give the probability that **this boy** is affected.",
-          "",
-          "**Flag format:** `FLAG{DISEASE_NAME_PROBABILITY}` - the disease name in capitals with underscores for spaces, then the probability with a % sign (for example `FLAG{NAME_OF_DISEASE_50%}`).",
-        ],
-        data: [
-          "PEDIGREE",
-          "",
-          "GEN I                [ ]=========(/)",
-          "                     I-1         I-2",
-          "                            |",
-          "        +-----------+-------+---+",
-          "        |           |           |",
-          "GEN II [#]         (/)         (/)=========[ ]",
-          "       II-1        II-2        II-3    |   II-4",
-          "                          +---------+--+------+---------+",
-          "                          |         |         |         |",
-          "GEN III                  [#]       [ ]       (/)       <?>",
-          "                        III-1     III-2     III-3     III-4",
-          "",
-          "[ ] male    ( ) female    [#] (#) affected    <?> expected child, sex unknown",
-          "[/] (/) carrier: unaffected, but carries the variant",
-          "Unaffected people with no / mark were tested: they do NOT carry the variant.",
-          "= joins a couple; | and + lines lead to their children.",
-          "",
-          "INHERITANCE GUIDE",
-          "",
-          ...INHERITANCE_GUIDE,
-          "",
-          "DISEASE DATABASE (20 disorders)",
-          "Patterns: AD, AR, XLD, XLR = see the guide; MITO = mitochondrial",
-          "Simplified for this challenge: every disorder is treated as fully penetrant.",
-          "",
-          ...DISEASE_DATABASE,
-        ],
-        answers: ["FLAG{G6PD_DEFICIENCY_50%}", "G6PD_DEFICIENCY_50%", "G6PD DEFICIENCY 50%", "FLAG{G6PD DEFICIENCY 50%}"],
-        hints: [
-          "Look at who is affected, in which generations and in which sex, and compare it with the transmission rules in the guide. Remember that (/) and [/] people are unaffected carriers, and that unmarked people carry nothing.",
-          "Use the guide to fix the parents' genotypes (II-3 is a carrier, II-4 is unaffected and not a carrier), then compare the clue with the disorders of that inheritance pattern in the database. Several diseases share the clue, but only one of them follows this pattern.",
-          "The pattern is X-linked recessive: only males are affected, their fathers are tested negative, and carrier women pass it on. Two diseases in the database involve red cells, but only **G6PD deficiency** is X-linked recessive. The cross is carrier mother (X^D X^d) × unaffected father (X^D Y): half of her sons receive X^d, so a boy is affected with probability 50% (for a child of unknown sex it would be 25%). The flag is `FLAG{G6PD_DEFICIENCY_50%}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "inheritance",
+  "order": 8,
+  "title": "The Inheritance Investigation",
+  "domain": "Human Genetics",
+  "difficulty": "Hard",
+  "points": 350,
+  "story": [
+    "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+    "",
+    "**Clinical clue:** Affected boys develop progressive muscle weakness in early childhood and may have difficulty climbing stairs.",
+    "",
+    "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+  ],
+  "referenceTitle": "Inheritance guide & disease database",
+  "referenceContent": [...INHERITANCE_GUIDE, "", ...DISEASE_DATABASE].join("\n"),
+  "image": "/pedigrees/inheritance-v1.svg",
+  "answers": [
+    "FLAG{DUCHENNE_MUSCULAR_DYSTROPHY}",
+    "DUCHENNE_MUSCULAR_DYSTROPHY"
+  ],
+  "hints": [
+    "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
+    "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
+    "The disease matching both the pedigree and clinical clue is **DUCHENNE MUSCULAR DYSTROPHY**. Submit `FLAG{DUCHENNE_MUSCULAR_DYSTROPHY}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "story": [
+        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+        "",
+        "**Clinical clue:** The disorder causes sickle-shaped red blood cells and recurrent painful episodes.",
+        "",
+        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+      ],
+      
+      "image": "/pedigrees/inheritance-v2.svg",
+      "answers": [
+        "FLAG{SICKLE_CELL_DISEASE}",
+        "SICKLE_CELL_DISEASE"
+      ],
+      "hints": [
+        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
+        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
+        "The disease matching both the pedigree and clinical clue is **SICKLE CELL DISEASE**. Submit `FLAG{SICKLE_CELL_DISEASE}`."
+      ]
+    },
+    {
+      "story": [
+        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+        "",
+        "**Clinical clue:** The patient has café-au-lait spots and multiple neurofibromas.",
+        "",
+        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+      ],
+      
+      "image": "/pedigrees/inheritance-v3.svg",
+      "answers": [
+        "FLAG{NEUROFIBROMATOSIS_TYPE_1}",
+        "NEUROFIBROMATOSIS_TYPE_1"
+      ],
+      "hints": [
+        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
+        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
+        "The disease matching both the pedigree and clinical clue is **NEUROFIBROMATOSIS TYPE 1**. Submit `FLAG{NEUROFIBROMATOSIS_TYPE_1}`."
+      ]
+    },
+    {
+      "story": [
+        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+        "",
+        "**Clinical clue:** The patient has elevated phenylalanine because phenylalanine hydroxylase activity is deficient.",
+        "",
+        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+      ],
+      
+      "image": "/pedigrees/inheritance-v4.svg",
+      "answers": [
+        "FLAG{PHENYLKETONURIA}",
+        "PHENYLKETONURIA"
+      ],
+      "hints": [
+        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
+        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
+        "The disease matching both the pedigree and clinical clue is **PHENYLKETONURIA**. Submit `FLAG{PHENYLKETONURIA}`."
+      ]
+    },
+    {
+      "story": [
+        "Use the pedigree image and inheritance guide to identify the inheritance pattern. Then match the clinical clue to the **one disease** in the ten-option database that fits both.",
+        "",
+        "**Clinical clue:** Affected boys can develop episodes of red-cell breakdown after exposure to oxidative stress, including fava beans.",
+        "",
+        "**Flag format:** `FLAG{DISEASE_NAME}` - use underscores between the words."
+      ],
+      
+      "image": "/pedigrees/inheritance-v5.svg",
+      "answers": [
+        "FLAG{G6PD_DEFICIENCY}",
+        "G6PD_DEFICIENCY"
+      ],
+      "hints": [
+        "Read the pedigree from the oldest generation to the youngest. Use the sex and shading of the symbols to identify who is affected and who is a carrier.",
+        "Match the inheritance pattern to the database first. Then use the clinical clue or gene description to distinguish the candidates within that pattern.",
+        "The disease matching both the pedigree and clinical clue is **G6PD DEFICIENCY**. Submit `FLAG{G6PD_DEFICIENCY}`."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 9
-  {
-    id: "primer-lab",
-    order: 9,
-    title: "The Primer Design Lab",
-    domain: "PCR & Primer Design",
-    difficulty: "Hard",
-    points: 350,
-    // ---- version 1 (the story, data, answers and hints below) ----
-    story: [
-      "A researcher wants to design a **PCR primer** to amplify a specific DNA region. This lab has **two stages** - do them in order.",
-      "",
-      "**Stage 1 - GC content screening.** Six candidate primers (S1 to S6, each 20 nucleotides, written 5' → 3') have been submitted. Reject every primer whose GC content is outside **40% to 60%, inclusive**.",
-      "",
-      "- `GC content (%) = (number of G + number of C) ÷ total nucleotides × 100`",
-      "",
-      "**Stage 2 - find the real primer.** A primer binds a complementary region of the DNA template in an **antiparallel** orientation. The target template is written **3' → 5'**. Among the primers that survived Stage 1, find the one that is **complementary** to the target. The valid primer must also have an estimated melting temperature of **58 °C to 62 °C, inclusive**, using the simplified Wallace rule (an approximation used in this challenge):",
-      "",
-      "- `Tm = 2 × (A + T) + 4 × (G + C)`",
-      "",
-      "**Your mission:** find the three IDs that pass Stage 1, the one valid primer, and its Tm.",
-      "",
-      "**Flag format:** `FLAG{ID_ID_ID_PRIMER_TM}` - the three accepted IDs in ascending order, then the valid primer's ID, then its Tm as a plain number, all joined by underscores (for example `FLAG{S2_S4_S5_S4_60}`).",
-    ],
-    data: [
-      "STAGE 1 - CANDIDATE PRIMERS (5'→3', 20 nt each)",
-      "",
-      "S1  5'-CAAGGATACGTGCTGCGGCA-3'",
-      "S2  5'-CATGCGTCCGCCCTGGTGGC-3'",
-      "S3  5'-AAACTCAAATATCGGTTCAT-3'",
-      "S4  5'-ACGGCGTCATGCATAGGAAC-3'",
-      "S5  5'-ATTCAGTATCTATGATTAAC-3'",
-      "S6  5'-CAAGGATACGTACTGCGGCA-3'",
-      "",
-      "STAGE 2 - TARGET TEMPLATE (3'→5')",
-      "",
-      "3'-ACCTGGTTCCTATGCATGACGCCGTTACCGTACGCAGGCGGGACCACCGCCA-5'",
-    ],
-    answers: ["FLAG{S1_S4_S6_S6_62}", "S1_S4_S6_S6_62"],
-    hints: [
-      "Start with Stage 1. Count only the G and C bases in each primer and turn the count into a percentage of its 20 bases; keep the three that fall inside the range. For 20 bases, 40% to 60% means 8 to 12 G/C bases.",
-      "For Stage 2, pair the template with each survivor base by base (A with T, G with C). The template is written 3' → 5', so a perfectly matching primer is its complement read in the same left-to-right order. Some survivors are traps, and one of the rejected primers matches the template too. Then work out the Tm of the match.",
-      "Stage 1 keeps S1, S4 and S6 (S1 is 60%, S4 is 55%, S6 is 55% GC). Only S6 is complementary to the template (S4 is S6 written backwards, S1 has one mismatch). S6 has 11 G/C and 9 A/T bases, so Tm = 2 × 9 + 4 × 11 = 62 °C. The flag is `FLAG{S1_S4_S6_S6_62}`.",
-    ],
-    match: "text",
-    maxWrongAttempts: 3,
-    // ---- versions 2 to 5: every team gets exactly one version of this challenge (see lib/variants.ts) ----
-    variants: [
-      {
-        // version 2
-        data: [
-          "STAGE 1 - CANDIDATE PRIMERS (5'→3', 20 nt each)",
-          "",
-          "S1  5'-TGTCCCTCAGTGTCTTTTGA-3'",
-          "S2  5'-TAGTAGTATAAAGGGTTGAT-3'",
-          "S3  5'-TGTCCCTCAGTGTCCTTTGA-3'",
-          "S4  5'-TAATTGCGTCATTCCAATAA-3'",
-          "S5  5'-AGTTTCCTGTGACTCCCTGT-3'",
-          "S6  5'-TGACGCCGCCGCGCCATGTC-3'",
-          "",
-          "STAGE 2 - TARGET TEMPLATE (3'→5')",
-          "",
-          "3'-GAATACAGGGAGTCACAGGAAACTACAATTAACGCAGTAAGGTTATTGCAC-5'",
-        ],
-        answers: ["FLAG{S1_S3_S5_S3_60}", "S1_S3_S5_S3_60"],
-        hints: [
-          "Start with Stage 1. Count only the G and C bases in each primer and turn the count into a percentage of its 20 bases; keep the three that fall inside the range. For 20 bases, 40% to 60% means 8 to 12 G/C bases.",
-          "For Stage 2, pair the template with each survivor base by base (A with T, G with C). The template is written 3' → 5', so a perfectly matching primer is its complement read in the same left-to-right order. Some survivors are traps, and one of the rejected primers matches the template too. Then work out the Tm of the match.",
-          "Stage 1 keeps S1, S3 and S5 (S1 is 45%, S3 is 50%, S5 is 50% GC). Only S3 is complementary to the template (S5 is S3 written backwards, S1 has one mismatch). S3 has 10 G/C and 10 A/T bases, so Tm = 2 × 10 + 4 × 10 = 60 °C. The flag is `FLAG{S1_S3_S5_S3_60}`.",
-        ],
-      },
-      {
-        // version 3
-        data: [
-          "STAGE 1 - CANDIDATE PRIMERS (5'→3', 20 nt each)",
-          "",
-          "S1  5'-CTGGATTCCGGATTAACCAA-3'",
-          "S2  5'-AACCCATTAGGCCTTAGGTC-3'",
-          "S3  5'-CAGCGCACGCAGGGCCGGAC-3'",
-          "S4  5'-AGGCGAGGCGCAGCCGGAGC-3'",
-          "S5  5'-AACCAATTAGGCCTTAGGTC-3'",
-          "S6  5'-TGAAATACTTGTAACAATTA-3'",
-          "",
-          "STAGE 2 - TARGET TEMPLATE (3'→5')",
-          "",
-          "3'-ATATTGGTTAATCCGGAATCCAGACTGTCGCGTGCGTCCCGGCCTGAGCG-5'",
-        ],
-        answers: ["FLAG{S1_S2_S5_S5_58}", "S1_S2_S5_S5_58"],
-        hints: [
-          "Start with Stage 1. Count only the G and C bases in each primer and turn the count into a percentage of its 20 bases; keep the three that fall inside the range. For 20 bases, 40% to 60% means 8 to 12 G/C bases.",
-          "For Stage 2, pair the template with each survivor base by base (A with T, G with C). The template is written 3' → 5', so a perfectly matching primer is its complement read in the same left-to-right order. Some survivors are traps, and one of the rejected primers matches the template too. Then work out the Tm of the match.",
-          "Stage 1 keeps S1, S2 and S5 (S1 is 45%, S2 is 50%, S5 is 45% GC). Only S5 is complementary to the template (S1 is S5 written backwards, S2 has one mismatch). S5 has 9 G/C and 11 A/T bases, so Tm = 2 × 11 + 4 × 9 = 58 °C. The flag is `FLAG{S1_S2_S5_S5_58}`.",
-        ],
-      },
-      {
-        // version 4
-        data: [
-          "STAGE 1 - CANDIDATE PRIMERS (5'→3', 20 nt each)",
-          "",
-          "S1  5'-CCGGCCGGCCACCAACGGCA-3'",
-          "S2  5'-TCGAATTTGTAAACAATCGA-3'",
-          "S3  5'-ACACCACCTACTAGAGCGGC-3'",
-          "S4  5'-CGGCCTCTGCGGTCGCTAGA-3'",
-          "S5  5'-ACACCACCTATTAGAGCGGC-3'",
-          "S6  5'-CGGCGAGATTATCCACCACA-3'",
-          "",
-          "STAGE 2 - TARGET TEMPLATE (3'→5')",
-          "",
-          "3'-TAATAGCTTAAACATTTGTTAGCTGATTGTGGTGGATAATCTCGCCGTAACT-5'",
-        ],
-        answers: ["FLAG{S3_S5_S6_S5_62}", "S3_S5_S6_S5_62"],
-        hints: [
-          "Start with Stage 1. Count only the G and C bases in each primer and turn the count into a percentage of its 20 bases; keep the three that fall inside the range. For 20 bases, 40% to 60% means 8 to 12 G/C bases.",
-          "For Stage 2, pair the template with each survivor base by base (A with T, G with C). The template is written 3' → 5', so a perfectly matching primer is its complement read in the same left-to-right order. Some survivors are traps, and one of the rejected primers matches the template too. Then work out the Tm of the match.",
-          "Stage 1 keeps S3, S5 and S6 (S3 is 60%, S5 is 55%, S6 is 55% GC). Only S5 is complementary to the template (S6 is S5 written backwards, S3 has one mismatch). S5 has 11 G/C and 9 A/T bases, so Tm = 2 × 9 + 4 × 11 = 62 °C. The flag is `FLAG{S3_S5_S6_S5_62}`.",
-        ],
-      },
-      {
-        // version 5
-        data: [
-          "STAGE 1 - CANDIDATE PRIMERS (5'→3', 20 nt each)",
-          "",
-          "S1  5'-CCGGGCGCCAACGAGCACGC-3'",
-          "S2  5'-GTTTGACGAGGAGGCCTAAT-3'",
-          "S3  5'-TAATCCGGAGGAGCAGTTTG-3'",
-          "S4  5'-GCCACCATGCCCGCGAGCCC-3'",
-          "S5  5'-CATTTAATAAATTGTCTCTG-3'",
-          "S6  5'-TAATCCGGAGGAGCAGTTCG-3'",
-          "",
-          "STAGE 2 - TARGET TEMPLATE (3'→5')",
-          "",
-          "3'-CGGGGGCCCGCGGTTGCTCGTGCGCCTGATTAGGCCTCCTCGTCAAACGGCT-5'",
-        ],
-        answers: ["FLAG{S2_S3_S6_S3_60}", "S2_S3_S6_S3_60"],
-        hints: [
-          "Start with Stage 1. Count only the G and C bases in each primer and turn the count into a percentage of its 20 bases; keep the three that fall inside the range. For 20 bases, 40% to 60% means 8 to 12 G/C bases.",
-          "For Stage 2, pair the template with each survivor base by base (A with T, G with C). The template is written 3' → 5', so a perfectly matching primer is its complement read in the same left-to-right order. Some survivors are traps, and one of the rejected primers matches the template too. Then work out the Tm of the match.",
-          "Stage 1 keeps S2, S3 and S6 (S2 is 50%, S3 is 50%, S6 is 55% GC). Only S3 is complementary to the template (S2 is S3 written backwards, S6 has one mismatch). S3 has 10 G/C and 10 A/T bases, so Tm = 2 × 10 + 4 × 10 = 60 °C. The flag is `FLAG{S2_S3_S6_S3_60}`.",
-        ],
-      },
-    ],
-  },
-
+{
+  "id": "primer-lab",
+  "order": 9,
+  "title": "The Primer Design Lab",
+  "domain": "PCR & Primer Design",
+  "difficulty": "Hard",
+  "points": 350,
+  "story": [
+    "A researcher has six possible PCR primers, each 20 nucleotides long. Screen the candidates in two stages.",
+    "",
+    "**Stage 1:** Calculate the GC content of each primer and submit the three qualifying IDs in ascending order, separated by underscores (IDs only, no FLAG wrapper). A correct submission unlocks Stage 2.",
+    "",
+    "**Stage 2:** Use the target and melting-temperature rule revealed after Stage 1 to identify the primer that can bind and calculate its Tm.",
+    "",
+    "**Final flag format:** `FLAG{PRIMER_ID_TM}`."
+  ],
+  "data": [
+    "STAGE 1 — SIX CANDIDATE PRIMERS (each is 20 nucleotides, 5′→3′)",
+    "",
+    "S1  5′-CTTGCCTAATACGGTGGAGA-3′",
+    "S2  5′-TATAATTCGATAAAATCTAA-3′",
+    "S3  5′-AGAGGTCGCATAATCCGTTC-3′",
+    "S4  5′-CCGGCGCACGGCCGTAAGGG-3′",
+    "S5  5′-ACTGTTACAGTCAAAATATT-3′",
+    "S6  5′-AGAGGTGGCATAATCCGTTC-3′"
+  ],
+  "answers": [
+    "FLAG{S6_60}",
+    "S6_60"
+  ],
+  "stageOneAnswers": [
+    "S1_S3_S6"
+  ],
+  "stageTwoData": "STAGE 2 — TARGET BINDING AND MELTING TEMPERATURE\n\nTARGET TEMPLATE (3′→5′):\n3′-ACGGATCATCTCCACCGTATTAGGCAAGGGCTAACGGCGGCCGCGTGCCGGCATTCCCATTGGGGA-5′\n\nA primer binds by complementary base pairing. The primer is written 5′→3′ and the template above is written 3′→5′, so compare the bases from left to right.\n\nFor this challenge, calculate the approximate melting temperature using the Wallace rule:\nTm (°C) = 2 × (A + T) + 4 × (G + C).\n\nAmong the three primers that passed Stage 1, identify the one complementary to the target and calculate its Tm.\n\nFINAL FLAG FORMAT: `FLAG{PRIMER_ID_TM}`.",
+  "hints": [
+    "For each 20-base sequence, count the G and C nucleotides together, then divide by the total number of bases.",
+    "Exactly three candidates fall within the 40–60% window. After those IDs are accepted, the target sequence and Tm rule appear in Stage 2.",
+    "Stage 1 accepts `S1_S3_S6`. Stage 2: the matching primer is `S6` and its Tm is `60°C`. Submit `FLAG{S6_60}`."
+  ],
+  "match": "text",
+  "maxWrongAttempts": 3,
+  "variants": [
+    {
+      "data": [
+        "STAGE 1 — SIX CANDIDATE PRIMERS (each is 20 nucleotides, 5′→3′)",
+        "",
+        "S1  5′-GAATTAAAGTCCTTGGCCGT-3′",
+        "S2  5′-CTTTTAATTAATAATTGTGT-3′",
+        "S3  5′-TGCCGGTTCCTGAAATTAAG-3′",
+        "S4  5′-GCGGAGGGCTGCGGGTCGCT-3′",
+        "S5  5′-TGCCGGATCCTGAAATTAAG-3′",
+        "S6  5′-TTCTCAAAGTTCATATCATA-3′"
+      ],
+      "answers": [
+        "FLAG{S3_58}",
+        "S3_58"
+      ],
+      "stageOneAnswers": [
+        "S1_S3_S5"
+      ],
+      "stageTwoData": "STAGE 2 — TARGET BINDING AND MELTING TEMPERATURE\n\nTARGET TEMPLATE (3′→5′):\n3′-GTTCACTGACGGCCAAGGACTTTAATTCGCCCAGGCCGCGCCTCCCGACGCCCAGCGACCTAAGGG-5′\n\nA primer binds by complementary base pairing. The primer is written 5′→3′ and the template above is written 3′→5′, so compare the bases from left to right.\n\nFor this challenge, calculate the approximate melting temperature using the Wallace rule:\nTm (°C) = 2 × (A + T) + 4 × (G + C).\n\nAmong the three primers that passed Stage 1, identify the one complementary to the target and calculate its Tm.\n\nFINAL FLAG FORMAT: `FLAG{PRIMER_ID_TM}`.",
+      "hints": [
+        "For each 20-base sequence, count the G and C nucleotides together, then divide by the total number of bases.",
+        "Exactly three candidates fall within the 40–60% window. After those IDs are accepted, the target sequence and Tm rule appear in Stage 2.",
+        "Stage 1 accepts `S1_S3_S5`. Stage 2: the matching primer is `S3` and its Tm is `58°C`. Submit `FLAG{S3_58}`."
+      ]
+    },
+    {
+      "data": [
+        "STAGE 1 — SIX CANDIDATE PRIMERS (each is 20 nucleotides, 5′→3′)",
+        "",
+        "S1  5′-CGCCACAAGCTCGTGTGTTT-3′",
+        "S2  5′-TTTGTGTGCACGAACACCGC-3′",
+        "S3  5′-AAATACGTATTAGATTTATT-3′",
+        "S4  5′-TGCCAGCGCGCGCCGTGGCT-3′",
+        "S5  5′-TTTGTGTGCTCGAACACCGC-3′",
+        "S6  5′-CTTTAAGCTGATTTTCTTTA-3′"
+      ],
+      "answers": [
+        "FLAG{S5_62}",
+        "S5_62"
+      ],
+      "stageOneAnswers": [
+        "S1_S2_S5"
+      ],
+      "stageTwoData": "STAGE 2 — TARGET BINDING AND MELTING TEMPERATURE\n\nTARGET TEMPLATE (3′→5′):\n3′-CGAAGGCGAAACACACGAGCTTGTGGCGTGCTGCCTATACGGTCGCGCGCGGCACCGACGGGTATT-5′\n\nA primer binds by complementary base pairing. The primer is written 5′→3′ and the template above is written 3′→5′, so compare the bases from left to right.\n\nFor this challenge, calculate the approximate melting temperature using the Wallace rule:\nTm (°C) = 2 × (A + T) + 4 × (G + C).\n\nAmong the three primers that passed Stage 1, identify the one complementary to the target and calculate its Tm.\n\nFINAL FLAG FORMAT: `FLAG{PRIMER_ID_TM}`.",
+      "hints": [
+        "For each 20-base sequence, count the G and C nucleotides together, then divide by the total number of bases.",
+        "Exactly three candidates fall within the 40–60% window. After those IDs are accepted, the target sequence and Tm rule appear in Stage 2.",
+        "Stage 1 accepts `S1_S2_S5`. Stage 2: the matching primer is `S5` and its Tm is `62°C`. Submit `FLAG{S5_62}`."
+      ]
+    },
+    {
+      "data": [
+        "STAGE 1 — SIX CANDIDATE PRIMERS (each is 20 nucleotides, 5′→3′)",
+        "",
+        "S1  5′-TGTAAATATCTTTATCTTTT-3′",
+        "S2  5′-GAACAAATCTGCTACAGCCC-3′",
+        "S3  5′-CCGCCTACCCCGTCGGCAGG-3′",
+        "S4  5′-CCCGACATCGTCTAAACAAG-3′",
+        "S5  5′-GTTATACTTTTTGTACAGTT-3′",
+        "S6  5′-GAACAAATCTGGTACAGCCC-3′"
+      ],
+      "answers": [
+        "FLAG{S2_60}",
+        "S2_60"
+      ],
+      "stageOneAnswers": [
+        "S2_S4_S6"
+      ],
+      "stageTwoData": "STAGE 2 — TARGET BINDING AND MELTING TEMPERATURE\n\nTARGET TEMPLATE (3′→5′):\n3′-AAATAGTCCTTGTTTAGACGATGTCGGGAACCTACGGAGGCGGATGGGGCAGCCGTCCGTCTCCGC-5′\n\nA primer binds by complementary base pairing. The primer is written 5′→3′ and the template above is written 3′→5′, so compare the bases from left to right.\n\nFor this challenge, calculate the approximate melting temperature using the Wallace rule:\nTm (°C) = 2 × (A + T) + 4 × (G + C).\n\nAmong the three primers that passed Stage 1, identify the one complementary to the target and calculate its Tm.\n\nFINAL FLAG FORMAT: `FLAG{PRIMER_ID_TM}`.",
+      "hints": [
+        "For each 20-base sequence, count the G and C nucleotides together, then divide by the total number of bases.",
+        "Exactly three candidates fall within the 40–60% window. After those IDs are accepted, the target sequence and Tm rule appear in Stage 2.",
+        "Stage 1 accepts `S2_S4_S6`. Stage 2: the matching primer is `S2` and its Tm is `60°C`. Submit `FLAG{S2_60}`."
+      ]
+    },
+    {
+      "data": [
+        "STAGE 1 — SIX CANDIDATE PRIMERS (each is 20 nucleotides, 5′→3′)",
+        "",
+        "S1  5′-TATTATACTCTTCTTTTAAT-3′",
+        "S2  5′-TGAGGACACCCCCGCCGGGG-3′",
+        "S3  5′-AATCTATCAGCACGGGTTTC-3′",
+        "S4  5′-CTTTGGGCACGACTATCTAA-3′",
+        "S5  5′-GTAAATATGCAAAGGATATT-3′",
+        "S6  5′-CTTTGGCCACGACTATCTAA-3′"
+      ],
+      "answers": [
+        "FLAG{S4_58}",
+        "S4_58"
+      ],
+      "stageOneAnswers": [
+        "S3_S4_S6"
+      ],
+      "stageTwoData": "STAGE 2 — TARGET BINDING AND MELTING TEMPERATURE\n\nTARGET TEMPLATE (3′→5′):\n3′-CTGAAGTAGAAACCCGTGCTGATAGATTTAGGTGGCGAACTCCTGTGGGGGCGGCCCCCCGTCTTC-5′\n\nA primer binds by complementary base pairing. The primer is written 5′→3′ and the template above is written 3′→5′, so compare the bases from left to right.\n\nFor this challenge, calculate the approximate melting temperature using the Wallace rule:\nTm (°C) = 2 × (A + T) + 4 × (G + C).\n\nAmong the three primers that passed Stage 1, identify the one complementary to the target and calculate its Tm.\n\nFINAL FLAG FORMAT: `FLAG{PRIMER_ID_TM}`.",
+      "hints": [
+        "For each 20-base sequence, count the G and C nucleotides together, then divide by the total number of bases.",
+        "Exactly three candidates fall within the 40–60% window. After those IDs are accepted, the target sequence and Tm rule appear in Stage 2.",
+        "Stage 1 accepts `S3_S4_S6`. Stage 2: the matching primer is `S4` and its Tm is `58°C`. Submit `FLAG{S4_58}`."
+      ]
+    }
+  ]
+},
   // ---------------------------------------------------------------- 10
   {
     id: "restriction-gel",

@@ -40,7 +40,7 @@ describe('Markdown (stories and hints)', () => {
     }
     const operon = html(asText(challenges.find((c) => c.id === 'lac-operon')!.story))
     expect(operon).toContain('<em>E. coli</em>')
-    expect(operon).toContain('<li><strong>The repressor:</strong> when lactose is absent')
-    expect((operon.match(/<li>/g) ?? []).length).toBe(5)
+    expect(operon).toContain('<strong>beta-galactosidase</strong>')
+    expect(operon).toContain('<strong>only when lactose is present and glucose is absent</strong>')
   })
 })

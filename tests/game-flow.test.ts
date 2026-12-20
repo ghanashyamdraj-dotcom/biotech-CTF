@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { challenges } from '@/content/challenges'
-import { submitAnswerFlow, unlockHintFlow, type GameDeps } from '@/lib/server/game'
+import { submitAnswerFlow, submitStageOneFlow, unlockHintFlow, type GameDeps } from '@/lib/server/game'
 import { ApiError } from '@/lib/server/http'
 import type { HintArgs, HintRpcResult, SubmitArgs, SubmitRpcResult } from '@/lib/server/store'
 import type { Challenge, EventRow } from '@/lib/types'
@@ -8,6 +8,7 @@ import type { Challenge, EventRow } from '@/lib/types'
 const T0 = Date.parse('2026-12-20T10:00:00.000Z')
 const MIN = 60_000
 const transcription = challenges.find((c) => c.id === 'dna-transcription')!
+const primerChallenge = challenges.find((c) => c.id === 'primer-lab')!
 
 function event(over: Partial<EventRow> = {}): EventRow {
   return {
@@ -130,6 +131,24 @@ describe('submitAnswerFlow', () => {
 
     const solved = await failure(run({ status: 'already_solved' }))
     expect([solved.status, solved.code]).toEqual([409, 'already_solved'])
+  })
+})
+
+describe('the primer challenge keeps Stage 2 behind Stage 1', () => {
+  it('releases the Stage 2 prompt only for the assigned correct Stage 1 answer', async () => {
+    const { deps } = fakeDeps(event(), 5)
+    const correct = await submitStageOneFlow(deps, primerChallenge, 'S1_S3_S6')
+    expect(correct).toEqual({ result: 'correct', stageTwoData: primerChallenge.stageTwoData })
+
+    const wrong = await submitStageOneFlow(deps, primerChallenge, 'S1_S2_S3')
+    expect(wrong).toEqual({ result: 'wrong' })
+  })
+
+  it('does not allow a final flag submission to bypass Stage 1', async () => {
+    const { deps, submitCalls } = fakeDeps(event(), 5)
+    const err = await failure(submitAnswerFlow(deps, 'team-1', primerChallenge, primerChallenge.answers[0], 'wrong-stage-one'))
+    expect([err.status, err.code]).toEqual([409, 'stage_locked'])
+    expect(submitCalls).toHaveLength(0)
   })
 })
 

@@ -62,6 +62,8 @@ describe('what a browser may see (public challenge payloads)', () => {
         expect(Object.keys(payload), c.id).not.toContain('answers')
         expect(Object.keys(payload), c.id).not.toContain('hints')
         expect(Object.keys(payload), c.id).not.toContain('tolerance')
+        expect(Object.keys(payload), c.id).not.toContain('stageOneAnswers')
+        expect(Object.keys(payload), c.id).not.toContain('stageTwoData')
 
         const whole = JSON.stringify(payload)
         for (const hint of c.hints) expect(whole, `${c.id}: hint text leaked`).not.toContain(hint)
@@ -89,7 +91,8 @@ describe('what a browser may see (public challenge payloads)', () => {
     expect(d.data).toBe(asText(challenges[1].data!))
     expect(d.maxWrongAttempts).toBe(3) // set per challenge in content/challenges.ts
     expect(Object.keys(d).sort()).toEqual([
-      'data', 'difficulty', 'domain', 'files', 'formatHint', 'id', 'match', 'maxWrongAttempts', 'order', 'points', 'story', 'title',
+      'data', 'difficulty', 'domain', 'files', 'formatHint', 'hasStageTwo', 'id', 'image', 'match', 'maxWrongAttempts', 'order',
+      'points', 'referenceContent', 'referenceTitle', 'story', 'title',
     ])
   })
 
@@ -104,6 +107,22 @@ describe('what a browser may see (public challenge payloads)', () => {
       }
       expect(Object.keys(toDetail(base))).not.toContain('variants')
     }
+  })
+
+  it('exposes only safe illustrations/reference panels and keeps Stage 2 secret', () => {
+    const inheritance = toDetail(challenges.find((c) => c.id === 'inheritance')!)
+    expect(inheritance.image).toMatch(/^\/pedigrees\//)
+    expect(inheritance.data).toBeNull()
+    expect(inheritance.referenceTitle).toBe('Inheritance guide & disease database')
+    expect(inheritance.referenceContent).toContain('01  Cystic fibrosis [AR]')
+    expect(inheritance.referenceContent).toContain('10  Leber hereditary optic neuropathy [MITO]')
+    const protein = toDetail(challenges.find((c) => c.id === 'protein-message')!)
+    expect(protein.referenceTitle).toBe('Standard genetic code')
+    expect(protein.referenceContent).toContain('UUU F')
+    const primer = toDetail(challenges.find((c) => c.id === 'primer-lab')!)
+    expect(primer.hasStageTwo).toBe(true)
+    expect(JSON.stringify(primer)).not.toContain('TARGET TEMPLATE')
+    expect(JSON.stringify(primer)).not.toContain('Wallace rule')
   })
 
   it('a new field added to a challenge cannot leak by accident', () => {

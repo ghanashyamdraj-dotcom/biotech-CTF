@@ -64,12 +64,12 @@ function buildNeedles(): { needles: Needle[]; skippedAnswers: string[] } {
     allVariants(challenge).forEach((c, i) => {
       const name = i === 0 ? c.id : `${c.id} (version ${i + 1})`
       for (const hint of c.hints) add({ challenge: name, kind: 'hint', text: hint, variants: variantsOf(hint), wholeWord: false })
-      for (const block of [asText(c.story), asText(c.data ?? '')]) {
+      for (const block of [asText(c.story), asText(c.data ?? ''), c.stageTwoData ?? '']) {
         for (const line of block.split('\n').map((l) => l.trim())) {
           if (line.length >= MIN_LINE_LENGTH) add({ challenge: name, kind: 'story', text: line, variants: variantsOf(line), wholeWord: false })
         }
       }
-      for (const answer of c.answers) {
+      for (const answer of [...c.answers, ...(c.stageOneAnswers ?? [])]) {
         if (answer.trim().length >= MIN_ANSWER_LENGTH) {
           add({ challenge: name, kind: 'answer', text: answer.trim(), variants: variantsOf(answer.trim()), wholeWord: true })
         } else {
@@ -111,8 +111,9 @@ function fail(message: string): never {
 
 function main() {
   // --- prove the detector works before trusting its silence ---
-  const probe = buildNeedles().needles.find((n) => n.kind === 'hint')
-  if (!probe || findNeedle(`var x="${probe.variants[1]}";`, probe) < 0) fail('check:leaks self-test failed: the scanner cannot even find a planted hint.')
+  const allNeedles = buildNeedles().needles
+  const probe = allNeedles.find((n) => n.kind === 'hint' && n.variants.length > 1) ?? allNeedles.find((n) => n.kind === 'hint')
+  if (!probe || findNeedle(`var x="${probe.variants[1] ?? probe.variants[0]}";`, probe) < 0) fail('check:leaks self-test failed: the scanner cannot even find a planted hint.')
 
   if (!fs.existsSync(path.join(root, '.next', 'BUILD_ID'))) fail('No production build found. Run `npm run build` first (the build runs this check by itself).')
 

@@ -13,6 +13,6 @@ export const POST = handle(async (req, ctx: Ctx) => {
   const base = getChallenge(id)
   if (!base) throw new ApiError(404, 'not_found', 'No such challenge.')
   const challenge = await challengeForTeam(team.id, base) // the version this team was given
-  const body = await readJson<{ answer?: unknown }>(req, 2000)
-  return json(await submitAnswerFlow(realDeps, team.id, challenge, body.answer))
+  const body = await readJson<{ answer?: unknown; stageOneAnswer?: unknown }>(req, 4000)
+  return json(await submitAnswerFlow(realDeps, team.id, challenge, body.answer, body.stageOneAnswer))
 })

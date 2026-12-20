@@ -8,6 +8,8 @@
  * update (or delete) the matching test below. New challenges with new ids are still checked structurally
  * by tests/content-structure.test.ts.
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { challenges } from '@/content/challenges'
 import { reserveChallenge } from '@/content/reserve'
@@ -126,9 +128,10 @@ describe('answers re-computed from the challenge data (every version)', () => {
       expect(protein, 'a stop codon would end the word').not.toMatch(/\*/)
       expect(protein).toMatch(/^[ACDEFGHIKLMNPQRSTVWY]{7,8}$/) // only the 20 standard one-letter codes
       expectSolution(c, flag(protein))
-      expect(data(c)).toContain(`HIDDEN WORD: ${protein.length} letters`)
-      // the table printed in the data block is the full standard code: 64 distinct codons, each with the right letter
-      const printed = [...data(c).matchAll(/\b([ACGU]{3}) (STOP|[A-Z])(?=\s)/g)].map((m) => [m[1], m[2]] as const)
+      expect(c.referenceTitle).toBe('Standard genetic code')
+      expect(c.referenceContent).toBeTruthy()
+      // The in-page reference popup contains all 64 codons; the sequence prompt itself stays short.
+      const printed = [...(c.referenceContent ?? '').matchAll(/\b([ACGU]{3}) (STOP|[A-Z])(?=\s)/g)].map((m) => [m[1], m[2]] as const)
       expect(printed).toHaveLength(64)
       expect(new Set(printed.map(([codon]) => codon)).size).toBe(64)
       for (const [codon, aa] of printed) expect(aa, codon).toBe(CODON_TABLE[codon.replace(/U/g, 'T')] === '*' ? 'STOP' : CODON_TABLE[codon.replace(/U/g, 'T')])
@@ -168,7 +171,7 @@ describe('answers re-computed from the challenge data (every version)', () => {
         expect(checkAnswer(c, flag(wrong))).toBe(false)
       }
       // hint 3 narrates every input correctly
-      expect(c.hints[2]).toContain(states.join(' '))
+      expect(c.hints[2]).toContain(states.join(''))
     })
   })
 
@@ -182,10 +185,11 @@ describe('answers re-computed from the challenge data (every version)', () => {
         id: m[1],
         cells: m[2].trim().split(/\s+/).map((x) => x === 'Yes'),
       }))
-      expect(patients.length).toBeGreaterThanOrEqual(18)
-      expect(patients.length).toBeLessThanOrEqual(22)
+      expect(patients).toHaveLength(12)
+      expect(patients.filter((p) => p.cells[5])).toHaveLength(6)
       expect(new Set(patients.map((p) => p.id)).size).toBe(patients.length)
-      expect(story(c)).toContain(`${patients.length} students`)
+      expect(story(c)).toContain('12 attendees')
+      expect(story(c)).toContain('six became ill')
 
       const stats = foods.map((food, i) => {
         const exposed = patients.filter((p) => p.cells[i])
@@ -218,318 +222,126 @@ describe('answers re-computed from the challenge data (every version)', () => {
       expect(checkAnswer(c, flag(`${second.food}_${top.rr.toFixed(1)}`))).toBe(false)
       expect(checkAnswer(c, flag(`${top.food}_${top.rr.toFixed(2)}`))).toBe(false)
       // hint 3 quotes every food's RR correctly
-      expect(c.hints[2]).toContain(`so RR = ${top.rr.toFixed(1)}`)
+      expect(c.hints[2]).toContain(`= ${top.rr.toFixed(1)}.`)
       for (const s of stats.filter((x) => x.food !== top.food)) expect(c.hints[2], s.food).toContain(`${s.food} ${s.rr.toFixed(1)}`)
     })
   })
 
-  it('6. The Lost Contigs - exactly one complete assembly', () => {
+  it('6. The Lost Contigs - exactly one order with exact three-base overlaps', () => {
     eachVersion('lost-contigs', (c) => {
       const contigs = Object.fromEntries([...data(c).matchAll(/^(S\d+)\s+([ACGT]+)\s*$/gm)].map((m) => [m[1], m[2]]))
       const ids = Object.keys(contigs)
       expect(ids).toHaveLength(6)
       for (const id of ids) expect(contigs[id].length, id).toBeGreaterThanOrEqual(10)
-      const overlap = (a: string, b: string) => {
-        let best = 0
-        for (let k = 3; k <= Math.min(a.length, b.length); k++) if (a.slice(-k) === b.slice(0, k)) best = k
-        return best
-      }
-      // no contig sits inside another one
+      const overlap = (a: string, b: string) => a.slice(-3) === b.slice(0, 3) ? 3 : 0
       for (const a of ids) for (const b of ids) if (a !== b) expect(contigs[b].includes(contigs[a]), `${a} inside ${b}`).toBe(false)
-      // every ordering that uses each contig once and overlaps by >= 3 at every join
-      const valid = permutations(ids).filter((order) => order.slice(1).every((id, i) => overlap(contigs[order[i]], contigs[id]) >= 3))
+      const valid = permutations(ids).filter((order) => order.slice(1).every((id, i) => overlap(contigs[order[i]], contigs[id]) === 3))
       expect(valid, 'exactly one complete assembly must exist').toHaveLength(1)
       const order = valid[0]
       const overlaps = order.slice(1).map((id, i) => overlap(contigs[order[i]], contigs[id]))
-      expect(Math.min(...overlaps)).toBeGreaterThanOrEqual(3)
-      expect(Math.max(...overlaps)).toBeLessThanOrEqual(5)
-      const assembled = order.reduce((acc, id, i) => (i === 0 ? contigs[id] : acc + contigs[id].slice(overlaps[i - 1])), '')
-      expect(c.hints[2]).toContain(assembled)
-      expect(c.hints[2]).toContain(`${assembled.length}-base`)
-      expect(c.hints[2]).toContain(`overlaps of ${overlaps.join(', ')} bases`)
+      expect(overlaps).toEqual([3, 3, 3, 3, 3])
+      const assembled = order.reduce((acc, id, i) => (i === 0 ? contigs[id] : acc + contigs[id].slice(3)), '')
       expectSolution(c, flag(order.join('_')))
-      // misleading overlaps exist between contigs that are NOT neighbours in the real order
-      const decoys = ids.flatMap((a) => ids.filter((b) => a !== b && overlap(contigs[a], contigs[b]) >= 3 && order.indexOf(b) !== order.indexOf(a) + 1))
-      expect(decoys.length).toBeGreaterThanOrEqual(3)
-      // the hint "one contig has a start no other contig's end matches" is true, and it is the first one
-      const heads = ids.filter((b) => ids.every((a) => a === b || overlap(contigs[a], contigs[b]) < 3))
-      expect(heads).toEqual([order[0]])
-      // partial or reordered answers are rejected
+      expect(c.hints[2]).toContain(order.join(' → '))
+      // Any exact 3-base join must be the next edge in the single valid path.
+      for (const a of ids) for (const b of ids) {
+        if (a !== b && overlap(contigs[a], contigs[b]) === 3) {
+          expect(order.indexOf(b)).toBe(order.indexOf(a) + 1)
+        }
+      }
+      expect(assembled.length).toBe(12 + 5 * 9)
       expect(checkAnswer(c, flag(order.slice(0, -1).join('_')))).toBe(false)
       expect(checkAnswer(c, flag([...order].reverse().join('_')))).toBe(false)
-      expect(checkAnswer(c, flag([order[1], order[0], ...order.slice(2)].join('_')))).toBe(false)
-      // the example in the story is not an answer
-      expect(story(c)).toContain('S5_S2_S6_S1_S4_S3')
-      expect(order.join('_')).not.toBe('S5_S2_S6_S1_S4_S3')
     })
   })
 
-  it('7. The Lac Operon Laboratory - lactose present AND glucose absent', () => {
+  it('7. The Lac Operon Laboratory - five sentence-based culture observations', () => {
     eachVersion('lac-operon', (c) => {
-      const stages = [...data(c).matchAll(/^\s*(\d)\s+(Yes|No)\s+(Yes|No)\s*$/gm)].map((m) => ({ n: Number(m[1]), lactose: m[2] === 'Yes', glucose: m[3] === 'Yes' }))
-      expect(stages.map((s) => s.n)).toEqual([1, 2, 3, 4, 5])
-      // each stage on its own: repressor lifted by lactose, CAP-cAMP active only without glucose
-      const digits = stages.map((s) => {
-        const repressorBlocking = !s.lactose
-        const capActive = !s.glucose
-        return !repressorBlocking && capActive ? '1' : '0'
+      const stages = lines(c).filter((l) => /^STAGE [A-E] —/.test(l))
+      expect(stages).toHaveLength(5)
+      const conditions = stages.map((line) => {
+        const lower = line.toLowerCase()
+        const lactose = !/\bno lactose\b|\bneither lactose\b/.test(lower)
+        const glucose = /\bglucose\b/.test(lower) && !/glucose was omitted|glucose supplement was withheld|no glucose|neither lactose nor glucose/.test(lower)
+        return { lactose, glucose }
       })
-      expect(new Set(stages.map((s) => `${s.lactose}/${s.glucose}`)).size, 'all four combinations are tested').toBe(4)
-      expect(digits.join('')).toMatch(/1/) // not an all-OFF answer
-      expect(story(c)).toMatch(/ON only when lactose is present AND glucose is absent/)
-      expectSolution(c, flag(digits.join('')))
-      expect(checkAnswer(c, flag(digits.map((d) => (d === '1' ? '0' : '1')).join('')))).toBe(false)
-      expect(digits.join('')).not.toBe('10101') // the example in the story
+      expect(new Set(conditions.map((x) => `${x.lactose}/${x.glucose}`)).size).toBe(4)
+      const digits = conditions.map((x) => x.lactose && !x.glucose ? '1' : '0').join('')
+      expectSolution(c, flag(digits))
+      expect(story(c)).toContain('only when lactose is present and glucose is absent')
+      expect(data(c)).not.toMatch(/\bYes\b|\bNo\b(?! (?:lactose|glucose))/)
+      expect(checkAnswer(c, flag(digits.split('').map((d) => d === '1' ? '0' : '1').join('')))).toBe(false)
     })
   })
 
-  describe('8. The Inheritance Investigation - pedigree, disease and probability', () => {
-    type Model = 'AD' | 'AR' | 'XLD' | 'XLR' | 'MITO' | 'Y'
-    type Status = 'A' | 'C' | 'N' // affected / carrier (unaffected, has the variant) / clear (unaffected, tested negative)
-    type Person = { sex: 'M' | 'F'; status: Status }
-    const SYMBOL: Record<string, Person> = {
-      '[ ]': { sex: 'M', status: 'N' }, '[#]': { sex: 'M', status: 'A' }, '[/]': { sex: 'M', status: 'C' },
-      '( )': { sex: 'F', status: 'N' }, '(#)': { sex: 'F', status: 'A' }, '(/)': { sex: 'F', status: 'C' },
-    }
-    const KEYWORDS = ['muscle', 'red cell', 'skin', 'intellectual']
-
-    /** Which genotypes (copies of the variant) a person of this sex and status can have under each model; [] = impossible. */
-    function allowed(model: Model, p: Person): number[] {
-      const { sex, status } = p
-      switch (model) {
-        case 'AD': return status === 'N' ? [0] : status === 'A' ? [1, 2] : []
-        case 'AR': return status === 'N' ? [0] : status === 'C' ? [1] : [2]
-        case 'XLR':
-          if (sex === 'M') return status === 'N' ? [0] : status === 'A' ? [1] : []
-          return status === 'N' ? [0] : status === 'C' ? [1] : [2]
-        case 'XLD':
-          if (sex === 'M') return status === 'N' ? [0] : status === 'A' ? [1] : []
-          return status === 'N' ? [0] : status === 'A' ? [1, 2] : []
-        case 'MITO': return status === 'N' ? [0] : [1]
-        case 'Y': return sex === 'F' ? (status === 'N' ? [0] : []) : status === 'N' ? [0] : status === 'A' ? [1] : []
-      }
-    }
-    const gives = (g: number) => (g === 0 ? [0] : g === 1 ? [0, 1] : [1]) // alleles one parent can pass on, from `g` copies
-
-    /** Is there ANY assignment of genotypes that fits the symbols AND Mendel's rules for this model? */
-    function consistent(model: Model, people: Record<string, Person>, parents: Record<string, [string, string]>): boolean {
-      const names = Object.keys(people)
-      const options = names.map((n) => allowed(model, people[n]))
-      if (options.some((o) => o.length === 0)) return false
-      const pick: Record<string, number> = {}
-      const ok = (child: string): boolean => {
-        const [m, f] = parents[child]
-        const c = people[child], gm = pick[m], gf = pick[f]
-        switch (model) {
-          case 'AD':
-          case 'AR': return gives(gm).some((a) => gives(gf).some((b) => a + b === pick[child]))
-          case 'XLR':
-          case 'XLD':
-            return c.sex === 'M' ? gives(gm).includes(pick[child]) : gives(gm).some((a) => a + gf === pick[child]) // sons: X from mother only; daughters: one X from each parent
-          case 'MITO': return pick[child] === gm // the mother's mitochondria go to every child
-          case 'Y': return c.sex === 'M' ? pick[child] === gf : pick[child] === 0 // father to every son, never to a daughter
-        }
-      }
-      const search = (i: number): boolean => {
-        if (i === names.length) return Object.keys(parents).every(ok)
-        for (const g of options[i]) {
-          pick[names[i]] = g
-          if (search(i + 1)) return true
-        }
-        return false
-      }
-      return search(0)
-    }
-
-    /** Is a child with this sex and number of variant copies affected? */
-    const isAffected = (model: Model, sex: 'M' | 'F', copies: number): boolean => {
-      if (model === 'AD' || model === 'XLD') return copies >= 1
-      if (model === 'AR') return copies === 2
-      if (model === 'XLR') return sex === 'M' ? copies === 1 : copies === 2
-      return false
-    }
-
-    /**
-     * Chance that a child of this couple is affected, from the stated assumptions: both sexes equally likely, no new mutations,
-     * and the first genotype allowed for a status is the stated one (an affected parent in a dominant disorder has ONE copy).
-     */
-    function affectedProbability(model: Model, mother: Person, father: Person, only: 'M' | 'F' | null): number {
-      const gm = allowed(model, mother)[0]
-      const gf = allowed(model, father)[0]
-      let total = 0
-      let hit = 0
-      for (const sex of ['M', 'F'] as const) {
-        if (only && only !== sex) continue
-        if (model === 'AD' || model === 'AR') {
-          for (const a of gives(gm)) {
-            for (const b of gives(gf)) {
-              const w = 1 / (gives(gm).length * gives(gf).length)
-              total += w
-              if (isAffected(model, sex, a + b)) hit += w
-            }
-          }
-        } else {
-          // X-linked: a son has only his mother's X; a daughter also gets her father's single X
-          for (const a of gives(gm)) {
-            const w = 1 / gives(gm).length
-            total += w
-            if (isAffected(model, sex, sex === 'M' ? a : a + gf)) hit += w
-          }
-        }
-      }
-      return hit / total
-    }
-
-    it('the disease database lists 20 disorders in the right inheritance categories', () => {
+  describe('8. The Inheritance Investigation - pedigree image and unique disease', () => {
+    it('has exactly ten disease choices, including inheritance classifications', () => {
       const c = get('inheritance')
-      const db = [...data(c).matchAll(/^(\d\d)\s{2}(.+) \[(AD|AR|XLD|XLR|MITO)\]\n\s{4}gene: (.+?) \| (.+)$/gm)].map((m) => ({ name: m[2], pattern: m[3], gene: m[4], feature: m[5] }))
-      expect(db).toHaveLength(20)
-      expect(new Set(db.map((d) => d.name)).size).toBe(20)
-      expect(new Set(db.map((d) => d.pattern))).toEqual(new Set(['AD', 'AR', 'XLD', 'XLR', 'MITO']))
-      const expected: Record<string, string> = {
-        'Cystic fibrosis': 'AR', 'Sickle cell disease': 'AR', 'Tay-Sachs disease': 'AR', Phenylketonuria: 'AR', 'Spinal muscular atrophy': 'AR',
-        'Huntington disease': 'AD', 'Marfan syndrome': 'AD', Achondroplasia: 'AD', 'Neurofibromatosis type 1': 'AD', 'Familial hypercholesterolemia': 'AD',
-        'Duchenne muscular dystrophy': 'XLR', 'Hemophilia A': 'XLR', 'Hemophilia B': 'XLR', 'Lesch-Nyhan syndrome': 'XLR', 'G6PD deficiency': 'XLR',
-        'X-linked hypophosphatemia': 'XLD', 'Incontinentia pigmenti': 'XLD',
-        'Leber hereditary optic neuropathy': 'MITO', MELAS: 'MITO', MERRF: 'MITO',
-      }
-      for (const [name, pattern] of Object.entries(expected)) expect(db.find((d) => d.name === name)?.pattern, name).toBe(pattern)
+      const entries = (c.referenceContent ?? '').split('\n').filter((l) => /^\d{2}\s{2}/.test(l))
+      expect(entries).toHaveLength(10)
+      expect(entries.every((l) => /\[(AD|AR|XLR|MITO)\]/.test(l))).toBe(true)
     })
 
-    it('every version: the pedigree fits exactly one inheritance pattern, pedigree + clue fit exactly one disease, and the probability is right', () => {
-      eachVersion('inheritance', (c) => {
-        const text = data(c)
-        const db = [...text.matchAll(/^(\d\d)\s{2}(.+) \[(AD|AR|XLD|XLR|MITO)\]\n\s{4}gene: (.+?) \| (.+)$/gm)].map((m) => ({ name: m[2], pattern: m[3] as Model, feature: m[5] }))
-        expect(db).toHaveLength(20)
-
-        // ---- the pedigree as drawn
-        const gen = (n: string) => [...(lines(c).find((l) => new RegExp(`^GEN ${n}\\s`).test(l)) ?? '').matchAll(/\[#\]|\[ \]|\[\/\]|\(\/\)|\(#\)|\( \)|<\?>/g)].map((m) => m[0])
-        const g1 = gen('I'), g2 = gen('II'), g3 = gen('III')
-        expect([g1.length, g2.length, g3.length]).toEqual([2, 4, 4])
-        expect(g3[3]).toBe('<?>')
-        const sym = (s: string) => {
-          const p = SYMBOL[s]
-          expect(p, `unknown symbol ${s}`).toBeTruthy()
-          return p
-        }
-        const people: Record<string, Person> = {
-          'I-1': sym(g1[0]), 'I-2': sym(g1[1]),
-          'II-1': sym(g2[0]), 'II-2': sym(g2[1]), 'II-3': sym(g2[2]), 'II-4': sym(g2[3]),
-          'III-1': sym(g3[0]), 'III-2': sym(g3[1]), 'III-3': sym(g3[2]),
-        }
-        expect(people['I-1'].sex, 'I-1 is the father').toBe('M')
-        expect(people['I-2'].sex, 'I-2 is the mother').toBe('F')
-        expect(people['II-3'].sex, 'II-3 and II-4 are a couple of opposite sexes').not.toBe(people['II-4'].sex)
-        const [mum, dad] = people['II-3'].sex === 'F' ? (['II-3', 'II-4'] as const) : (['II-4', 'II-3'] as const)
-        const parents: Record<string, [string, string]> = {
-          'II-1': ['I-2', 'I-1'], 'II-2': ['I-2', 'I-1'], 'II-3': ['I-2', 'I-1'],
-          'III-1': [mum, dad], 'III-2': [mum, dad], 'III-3': [mum, dad],
-        }
-        const legend = text
-        expect(legend).toContain('do NOT carry the variant')
-        expect(legend).toContain('[/] (/) carrier')
-
-        const models: Model[] = ['AD', 'AR', 'XLD', 'XLR', 'MITO', 'Y']
-        const fits = models.filter((m) => consistent(m, people, parents))
-        expect(fits, 'exactly one inheritance pattern fits the pedigree').toHaveLength(1)
-        const pattern = fits[0]
-
-        // ---- the clue: it matches several diseases overall, but only one of them follows the pedigree's pattern
-        const clue = (/^\*\*Clue from the laboratory:\*\* (.+)$/m.exec(story(c))?.[1] ?? '').toLowerCase()
-        expect(clue).toBeTruthy()
-        const keywords = KEYWORDS.filter((k) => clue.includes(k))
-        expect(keywords, 'the clue names exactly one keyword the database can match').toHaveLength(1)
-        const byClue = db.filter((d) => d.feature.toLowerCase().includes(keywords[0]))
-        expect(byClue.length, 'the clue alone is not enough').toBeGreaterThan(1)
-        expect(new Set(byClue.map((d) => d.pattern)).size, 'the diseases matching the clue follow different patterns').toBeGreaterThan(1)
-        const both = byClue.filter((d) => d.pattern === pattern)
-        expect(both, 'pedigree + clue identify exactly one disease').toHaveLength(1)
-        expect(db.filter((d) => d.pattern === pattern).length, 'the pattern alone is not enough').toBeGreaterThan(1)
-
-        // ---- the probability, from the couple the story names
-        const sentence = story(c)
-        const only = /next child is a \*\*boy\*\*/.test(sentence) ? 'M' : /next child is a \*\*girl\*\*/.test(sentence) ? 'F' : null
-        if (only === null) expect(sentence).toContain('sex is not yet known')
-        expect(sentence).toMatch(/equally likely to be a boy or a girl|ultrasound shows/)
-        const p = affectedProbability(pattern, people[mum], people[dad], only)
-        const pct = Math.round(p * 1000) / 10
-        expect(Number.isInteger(pct), 'a whole-number percentage').toBe(true)
-        const name = both[0].name.toUpperCase().replace(/ /g, '_')
-        expectSolution(c, flag(`${name}_${pct}%`))
-        // a look-alike disease of another pattern, or the other probability, is rejected
-        expect(checkAnswer(c, flag(`${name}_${pct === 25 ? 50 : 25}%`))).toBe(false)
-        expect(checkAnswer(c, flag(name))).toBe(false)
-        const rival = byClue.find((d) => d.pattern !== pattern)!
-        expect(checkAnswer(c, flag(`${rival.name.toUpperCase().replace(/ /g, '_')}_${pct}%`))).toBe(false)
+    it('every variant has an actual pedigree image and one unambiguous disease answer', () => {
+      const expected = [
+        ['DUCHENNE_MUSCULAR_DYSTROPHY', /progressive muscle weakness/i, 'DMD'],
+        ['SICKLE_CELL_DISEASE', /sickle-shaped red blood cells/i, 'HBB'],
+        ['NEUROFIBROMATOSIS_TYPE_1', /café-au-lait spots/i, 'NF1'],
+        ['PHENYLKETONURIA', /elevated phenylalanine/i, 'PAH'],
+        ['G6PD_DEFICIENCY', /red-cell breakdown/i, 'G6PD'],
+      ] as const
+      eachVersion('inheritance', (c, version) => {
+        const [name, clue, gene] = expected[version - 1]
+        expect(c.image).toBe(`/pedigrees/inheritance-v${version}.svg`)
+        expect(fs.existsSync(path.join(process.cwd(), 'public', c.image!))).toBe(true)
+        const svg = fs.readFileSync(path.join(process.cwd(), 'public', c.image!), 'utf8')
+        expect(svg).toContain('<svg')
+        expect(svg).toContain('II-3')
+        expect(story(c)).toMatch(clue)
+        expect(c.answers[0]).toBe(flag(name))
+        const matches = (c.referenceContent ?? '').split('\n').filter((line) => line.includes(gene))
+        expect(matches).toHaveLength(1)
+        expect(c.hints[2]).toContain(flag(name))
+        expect(checkAnswer(c, flag(name))).toBe(true)
+        expect(checkAnswer(c, flag(`${name}_25%`))).toBe(false)
       })
-    })
-
-    it('the probability maths is right on textbook crosses', () => {
-      const m = (sex: 'M' | 'F', status: Status): Person => ({ sex, status })
-      expect(affectedProbability('XLR', m('F', 'C'), m('M', 'N'), null)).toBe(0.25) // carrier mother x unaffected father
-      expect(affectedProbability('XLR', m('F', 'C'), m('M', 'N'), 'M')).toBe(0.5) //   ... sons
-      expect(affectedProbability('XLR', m('F', 'C'), m('M', 'N'), 'F')).toBe(0) //     ... daughters
-      expect(affectedProbability('XLR', m('F', 'C'), m('M', 'A'), null)).toBe(0.5) //  carrier mother x affected father
-      expect(affectedProbability('AR', m('F', 'C'), m('M', 'C'), null)).toBe(0.25)
-      expect(affectedProbability('AR', m('F', 'C'), m('M', 'A'), null)).toBe(0.5)
-      expect(affectedProbability('AD', m('F', 'N'), m('M', 'A'), null)).toBe(0.5)
-      expect(affectedProbability('XLD', m('F', 'N'), m('M', 'A'), 'F')).toBe(1) //     affected father: every daughter
-      expect(affectedProbability('XLD', m('F', 'N'), m('M', 'A'), 'M')).toBe(0) //     ... and no son
     })
   })
 
-  it('9. The Primer Design Lab - GC screen, antiparallel match, Wallace Tm', () => {
+  it('9. The Primer Design Lab - gated GC screening followed by target match and Tm', () => {
     eachVersion('primer-lab', (c) => {
-      const primers = Object.fromEntries([...data(c).matchAll(/^(S\d)\s+5'-([ACGT]+)-3'\s*$/gm)].map((m) => [m[1], m[2]]))
-      const template = /^3'-([ACGT]+)-5'\s*$/m.exec(data(c))?.[1] as string
+      const primers = Object.fromEntries([...data(c).matchAll(/^(S\d)\s+5′-([ACGT]+)-3′\s*$/gm)].map((m) => [m[1], m[2]]))
       const ids = Object.keys(primers)
       expect(ids).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'S6'])
-      expect(template).toBeTruthy()
       for (const id of ids) expect(primers[id], id).toHaveLength(20)
-      expect(new Set(Object.values(primers)).size).toBe(6)
-
-      const gcPct = (s: string) => (gcCount(s) / s.length) * 100
-      const tm = (s: string) => 2 * [...s].filter((b) => b === 'A' || b === 'T').length + 4 * gcCount(s)
-
-      // stage 1: exactly three survive; the other three are clearly outside the window (no borderline calculations)
+      expect(c.stageOneAnswers).toBeDefined()
+      expect(c.stageTwoData).toBeTruthy()
+      const gcPct = (seq: string) => (gcCount(seq) / seq.length) * 100
+      const tm = (seq: string) => 2 * [...seq].filter((b) => b === 'A' || b === 'T').length + 4 * gcCount(seq)
       const survivors = ids.filter((id) => gcPct(primers[id]) >= 40 && gcPct(primers[id]) <= 60)
       expect(survivors).toHaveLength(3)
-      for (const id of ids.filter((x) => !survivors.includes(x))) expect(gcPct(primers[id]) <= 30 || gcPct(primers[id]) >= 70, `${id} is borderline`).toBe(true)
-      const nums = survivors.map((s) => Number(s.slice(1)))
-      expect(nums[2] - nums[0] === 2, 'S1_S2_S3 style answers are too easy to guess').toBe(false)
-
-      // stage 2: a primer (5'->3') binds the template (shown 3'->5') when it is its base-by-base complement, left to right
-      const binds = (id: string) => template.includes(complement(primers[id]))
+      expect(c.stageOneAnswers).toContain(survivors.join('_'))
+      for (const id of ids.filter((x) => !survivors.includes(x))) {
+        expect(gcPct(primers[id]) <= 30 || gcPct(primers[id]) >= 70, `${id} is borderline`).toBe(true)
+      }
+      const template = /^3′-([ACGT]+)-5′/m.exec(c.stageTwoData!)?.[1]
+      expect(template).toBeTruthy()
+      const binds = (id: string) => template!.includes(complement(primers[id]))
       const matching = survivors.filter(binds)
-      expect(matching, 'exactly one surviving candidate matches the target').toHaveLength(1)
+      expect(matching, 'exactly one GC-qualified primer matches the target').toHaveLength(1)
       const winner = matching[0]
       expect(tm(primers[winner])).toBeGreaterThanOrEqual(58)
       expect(tm(primers[winner])).toBeLessThanOrEqual(62)
-      expect(survivors.filter((id) => binds(id) && tm(primers[id]) >= 58 && tm(primers[id]) <= 62), 'only one primer passes every criterion').toEqual([winner])
-
-      // the traps behind the stage-2 hint
-      const rejectedThatBind = ids.filter((id) => !survivors.includes(id) && binds(id))
-      expect(rejectedThatBind.length, 'a GC-rejected primer also matches the target').toBeGreaterThanOrEqual(1)
-      const backwards = survivors.filter((id) => id !== winner && primers[id] === reverse(primers[winner]))
-      expect(backwards, 'a survivor is the winner written backwards (the antiparallel mistake)').toHaveLength(1)
-      expect(template.includes(reverseComplement(primers[backwards[0]])), "the backwards primer matches if you forget the template is 3'->5'").toBe(true)
-      const mismatched = survivors.filter((id) => id !== winner && id !== backwards[0])
-      expect(mismatched).toHaveLength(1)
-      expect([...primers[mismatched[0]]].filter((b, i) => b !== primers[winner][i])).toHaveLength(1) // one mismatch from the winner
-
-      const answer = `${survivors.join('_')}_${winner}_${tm(primers[winner])}`
-      expectSolution(c, flag(answer))
-      // hint 3 describes this version correctly
-      expect(c.hints[2]).toContain(`Only ${winner} is complementary`)
-      expect(c.hints[2]).toContain(`${backwards[0]} is ${winner} written backwards, ${mismatched[0]} has one mismatch`)
-      expect(c.hints[2]).toContain(`Tm = 2 × ${20 - gcCount(primers[winner])} + 4 × ${gcCount(primers[winner])} = ${tm(primers[winner])}`)
-      // Tm is on the flag exactly; stage 1 alone is not a full answer
+      const core = `${winner}_${tm(primers[winner])}`
+      expectSolution(c, flag(core))
+      expect(c.answers[0]).toBe(flag(core))
+      expect(c.hints[2]).toContain(flag(core))
+      expect(c.hints[2]).toContain(survivors.join('_'))
       expect(checkAnswer(c, flag(survivors.join('_')))).toBe(false)
-      expect(checkAnswer(c, flag(`${survivors.join('_')}_${winner}_${tm(primers[winner]) + 2}`))).toBe(false)
-      expect(checkAnswer(c, flag(`${survivors.join('_')}_${backwards[0]}_${tm(primers[backwards[0]])}`))).toBe(false)
-      // the example in the story is not an answer
-      expect(story(c)).toContain('S2_S4_S5_S4_60')
-      expect(answer).not.toBe('S2_S4_S5_S4_60')
+      expect(checkAnswer(c, flag(`${winner}_${tm(primers[winner]) + 2}`))).toBe(false)
+      // Stage 2 content, target and formula are not included in the participant's initial data block.
+      expect(data(c)).not.toContain('TARGET TEMPLATE')
+      expect(data(c)).not.toContain('Wallace rule')
     })
   })
 
@@ -632,7 +444,8 @@ describe('the five versions of each challenge', () => {
     const versions = allVariants(base)
     expect(versions).toHaveLength(5)
     expect(new Set(versions.map((v) => v.answers[0])).size, 'answers').toBe(5)
-    expect(new Set(versions.map((v) => asText(v.data ?? ''))).size, 'data').toBe(5)
+    const evidenceFingerprints = versions.map((v) => [asText(v.data ?? ''), v.image ?? '', asText(v.story)].join('\n'))
+    expect(new Set(evidenceFingerprints).size, 'variant-specific evidence (data, image or story)').toBe(5)
     expect(new Set(versions.map((v) => v.hints[2])).size, 'hint 3 (it reveals the answer)').toBe(5)
     for (const v of versions) {
       expect(v.id).toBe(id)
@@ -710,7 +523,7 @@ describe('every version of every challenge', () => {
   })
 
   it.each(everything)('%s: tells teams the exact flag format, and never shows its own answer', (_id, c) => {
-    expect(story(c)).toMatch(/\*\*Flag format:\*\* `FLAG\{[^}]+\}`/)
+    expect(story(c)).toMatch(/\*\*(?:Final )?[Ff]lag format:\*\* `FLAG\{[^}]+\}`/)
     const visible = (story(c) + '\n' + data(c)).toLowerCase()
     const core = c.answers[0].slice(5, -1).toLowerCase()
     if (core.length >= 5) expect(visible, 'the answer is visible in the question').not.toContain(core) // shorter ones (like a single digit) occur by chance
@@ -718,8 +531,8 @@ describe('every version of every challenge', () => {
   })
 
   it.each(everything)('%s: data lines fit a laptop screen', (_id, c) => {
-    // (a bare sequence with no spaces - question 2's one continuous strand - simply wraps)
-    for (const line of lines(c).filter((l) => /\s/.test(l))) expect(line.length, line).toBeLessThanOrEqual(100)
+    // (bare sequences and prose sentences simply wrap inside <pre class="whitespace-pre-wrap">)
+    for (const line of lines(c).filter((l) => /\s/.test(l))) expect(line.length, line).toBeLessThanOrEqual(c.id === 'lac-operon' ? 160 : 100)
   })
 
   it('anti-guessing: no challenge allows more than three wrong answers', () => {

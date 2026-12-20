@@ -1,7 +1,7 @@
 import 'server-only'
 import { ANSWER_MAX_LENGTH, HINT_COUNT, HINT_PERCENT, MAX_WRONG_ATTEMPTS, WRONG_COOLDOWN_SEC } from '@/config/rules'
 import { checkAnswer } from '@/lib/answers'
-import type { HintResponse, SubmitResponse } from '@/lib/api-types'
+import type { HintResponse, StageOneResponse, SubmitResponse } from '@/lib/api-types'
 import { canAct, computeTimer, elapsedSec, type Phase } from '@/lib/timer'
 import type { Challenge, EventRow } from '@/lib/types'
 import { ApiError } from './http'
@@ -48,7 +48,30 @@ async function requireRunning(deps: GameDeps) {
   return timer
 }
 
-export async function submitAnswerFlow(deps: GameDeps, teamId: string, challenge: Challenge, rawAnswer: unknown): Promise<SubmitResponse> {
+export async function submitStageOneFlow(deps: GameDeps, challenge: Challenge, rawAnswer: unknown): Promise<StageOneResponse> {
+  if (!challenge.stageOneAnswers?.length || !challenge.stageTwoData) {
+    throw new ApiError(404, 'no_stage_one', 'This challenge does not have a first stage.')
+  }
+  if (typeof rawAnswer !== 'string') throw new ApiError(400, 'bad_request', 'The Stage 1 answer must be text.')
+  const answer = rawAnswer.trim()
+  if (!answer) throw new ApiError(400, 'bad_request', 'Enter the three sequence IDs first.')
+  if (answer.length > ANSWER_MAX_LENGTH) throw new ApiError(400, 'bad_request', `Answers are at most ${ANSWER_MAX_LENGTH} characters.`)
+  await requireRunning(deps)
+  const correct = checkAnswer({ match: 'text', answers: challenge.stageOneAnswers }, answer)
+  return correct ? { result: 'correct', stageTwoData: challenge.stageTwoData } : { result: 'wrong' }
+}
+
+export async function submitAnswerFlow(
+  deps: GameDeps,
+  teamId: string,
+  challenge: Challenge,
+  rawAnswer: unknown,
+  rawStageOneAnswer?: unknown,
+): Promise<SubmitResponse> {
+  if (challenge.stageOneAnswers?.length) {
+    const stageOneValid = typeof rawStageOneAnswer === 'string' && checkAnswer({ match: 'text', answers: challenge.stageOneAnswers }, rawStageOneAnswer)
+    if (!stageOneValid) throw new ApiError(409, 'stage_locked', 'Complete Stage 1 before submitting the final flag.')
+  }
   if (typeof rawAnswer !== 'string') throw new ApiError(400, 'bad_request', 'The answer must be text.')
   const answer = rawAnswer.trim()
   if (!answer) throw new ApiError(400, 'bad_request', 'Type an answer first.')
