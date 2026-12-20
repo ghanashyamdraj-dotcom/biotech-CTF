@@ -19,7 +19,7 @@ const { errors, warnings } = validateChallenges(challenges, {
 const total = challenges.reduce((sum, c) => sum + c.points, 0)
 console.log(`\n${challenges.length} challenges, ${total} base points\n`)
 for (const c of [...challenges].sort((a, b) => a.order - b.order)) {
-  console.log(`  ${String(c.order).padStart(2)}. ${c.title.padEnd(26)} ${c.difficulty.padEnd(7)} ${String(c.points).padStart(4)} pts  ${c.match.padEnd(8)} answers: ${c.answers.length}`)
+  console.log(`  ${String(c.order).padStart(2)}. ${c.title.padEnd(26)} ${c.difficulty.padEnd(7)} ${String(c.points).padStart(4)} pts  ${c.match.padEnd(8)} versions: ${1 + (c.variants?.length ?? 0)}  answers (v1): ${c.answers.length}`)
 }
 
 if (warnings.length) {

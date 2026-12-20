@@ -15,6 +15,7 @@
     "test": "vitest run",
     "check:leaks": "tsx --conditions=react-server scripts/check-leaks.ts",
     "check:content": "tsx --conditions=react-server scripts/check-content.ts",
+    "variants": "tsx --conditions=react-server scripts/variant-key.ts",
     "generate:fasta": "tsx scripts/generate-fasta.ts",
     "seed": "tsx scripts/seed.ts",
     "verify": "npm run typecheck && npm test && npm run build"

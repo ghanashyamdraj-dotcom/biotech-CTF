@@ -5,6 +5,7 @@ A live, timed Capture-the-Flag for one classroom event: ~17-18 teams of 4, one l
 
 * **Teams** log in with a printed code (no sign-up, no passwords), solve 10 biotech puzzles, and unlock up to 3 hints per puzzle
   at a point cost (100 % -> 85 % -> 50 % -> 10 %).
+* **Every team gets its own version** of every puzzle (5 versions each, rotating from team to team), so neighbours cannot share answers. See `CONTENT_GUIDE.md` and `npm run variants`.
 * **The server owns the clock**, the answers and the hints. A browser never receives an answer or a hint text until it is earned.
 * **The organizer** has one page (`/admin`) to start / pause / end the event, add teams, print the codes, watch submissions and
   tab-switch signals, correct points, and export the final results with the lab marks.
@@ -40,10 +41,11 @@ config/rules.ts              hint percentages, marks-by-rank table, cooldown / a
 app/                         pages (/, /rules, /play, /play/[id], /leaderboard, /admin) and the API routes
 components/                  the screens (team, leaderboard, admin)
 lib/                         pure rules: answer checking, timer, scoring, ranking, biology helpers, CSV   (unit-tested)
+lib/variants.ts              which version of each challenge a team gets (pure, unit-tested)
 lib/server/                  database access, sessions, the submit/hint rules, JSON builders             (server-only)
 supabase/migrations/         the database schema + the atomic game-rule functions
-scripts/                     seed, check-leaks, check-content, generate-fasta, local mock database
-public/files/                downloadable puzzle files (the FASTA for challenge 9)
+scripts/                     seed, check-leaks, check-content, variant-key, generate-fasta, local mock database
+public/files/                downloadable puzzle files (none used by the current 10 challenges)
 tests/                       Vitest suite (see section 6)
 ```
 
@@ -112,7 +114,7 @@ npm run dev
 
 | When | Do this |
 |---|---|
-| Before | Create the real teams (**Setup**: one team per line, optional `| member, member`). **Print the code slips** (Setup -> Print code slips; "Save as PDF" if you want a file). Do a final **Reset event** (this keeps the teams). |
+| Before | Create the real teams (**Setup**: one team per line, optional `| member, member`). **Print the code slips** (Setup -> Print code slips; "Save as PDF" if you want a file). Do a final **Reset event** (this keeps the teams). Run `npm run variants -- --live --sheets` once the teams exist: it prints who got which version and each team's answers (keep it private). |
 | Briefing (10 min) | Project `https://<your-domain>/rules`. Hand out the slips. Teams can log in at the landing page and wait on "Waiting for organizer". |
 | Start | `/admin -> Control -> Start event`. Project `/leaderboard`. Keep `/admin` open on your laptop. |
 | During | **Feeds** shows live submissions and tab-switch signals; **Teams** shows who used which hints. Tab switches are *signals for invigilators only* - nothing is ever penalised automatically. |
@@ -136,7 +138,7 @@ npm run dev
 
 ## 5. How scoring works
 
-* Each challenge has base points (total **1950**). Points are decided **at the moment of the solve** by the highest hint the
+* Each challenge has base points (total **2300**). Points are decided **at the moment of the solve** by the highest hint the
   team had unlocked on it: 0 -> 100 %, hint 1 -> 85 %, hint 2 -> 50 %, hint 3 (reveals the answer) -> 10 %, rounded half up
   (150 pts with hint 1 = 128). Unlocking is irreversible and asks for confirmation ("Unlocking Hint 2 caps this challenge at 50%").
 * **Ranking:** total points, then the time of the team's **last** scoring solve (earlier wins), then fewer hints used.
@@ -157,9 +159,10 @@ npm run build          # production build + check:leaks
 npm run verify         # typecheck + tests + build, in one go
 ```
 
-* `tests/content-answers.test.ts` **re-computes every starter answer from the puzzle data** (reverse complement, ORF translation,
-  EcoRI digest, gel interpolation, CFU/mL, lac-operon logic, FASTA scan, 2-bit DNA decode), so if you edit a puzzle it tells you
-  whether your `answers` still match.
+* `tests/content-answers.test.ts` **re-computes every answer from the puzzle data** (mRNA from the template, EcoRI site count, codon
+  translation, gene-switch states, outbreak relative risks, contig assembly, lac-operon logic, pedigree + disease + probability,
+  primer screen + Tm, restriction-gel mapping), and for the hard ones also proves there is exactly one solution. If you edit a puzzle it
+  tells you whether your `answers` still match.
 * `tests/db-functions.test.ts` runs the real SQL migration on an embedded Postgres and tests the cooldown, attempt limit, solve-once,
   hint order, and Row Level Security (including parallel requests).
 * `tests/api-flow.test.ts` runs the real API routes end to end (login, start, hints, freeze, pause, expiry, end, export, reset, CSRF).
@@ -195,10 +198,11 @@ npm run verify         # typecheck + tests + build, in one go
 
 ## 9. Worth a look before the event
 
-* **Small answer spaces can be brute-forced.** Challenge 9 has only 8 possible answers and challenge 8 only 64 (six 0/1 digits). With
-  10 attempts and a 5 s cooldown, a team could simply try them all. Each challenge accepts an optional
-  `maxWrongAttempts` (e.g. `maxWrongAttempts: 3`) in `content/challenges.ts`; it is not set by default.
-* Challenge 7's story contains the word *tetracycline* ("...inside the tetracycline-resistance gene..."), which is also the answer.
+* **Versions follow the order the teams were created.** Create all teams before the event: teams added later get the next number and never move anyone else, but deleting a team before the start renumbers the ones after it (content is hidden until the start, so nobody has seen anything yet). With 5 versions per challenge, up to 20 teams all get different sets; a 21st team repeats the 1st team's set.
+* **Small answer spaces can be brute-forced**, so every challenge in `content/challenges.ts` sets `maxWrongAttempts: 3`. The `/rules` page
+  still prints the global limit (`MAX_WRONG_ATTEMPTS`, default 10): set that environment variable to `3` so the briefing page says the same thing.
+* Answers are written `FLAG{...}`. The bare value and the older `BIO{...}` wrapper are accepted too, but the hint line under the answer box and the
+  rules page still mention `BIO{...}` - that wording lives in `lib/answers.ts` and `app/rules/page.tsx`, not in the content file.
 
 ## 10. Troubleshooting
 

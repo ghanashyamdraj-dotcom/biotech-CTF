@@ -5,6 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startMockSupabase, type MockSupabase } from '../scripts/mock-supabase'
 import { challenges } from '@/content/challenges'
+import { asText } from '@/lib/text'
+import { allVariants, resolveForTeam } from '@/lib/variants'
 
 type Handler = (req: Request, ctx?: never) => Promise<Response>
 type IdHandler = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>
@@ -15,6 +17,10 @@ const R: Record<string, Record<string, Handler | IdHandler>> = {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const chal = (id: string) => challenges.find((c) => c.id === id)!
+// Teams are numbered in the order they were created (Alpha first), and that number decides which version of each challenge they get.
+const POSITION: Record<string, number> = { Alpha: 0, Bravo: 1 }
+const forTeam = (name: string, id: string) => resolveForTeam(chal(id), POSITION[name])
+const flagFor = (name: string, id: string) => forTeam(name, id).answers[0]
 
 interface CallOpts {
   method?: string
@@ -267,14 +273,14 @@ describe('before the event starts', () => {
     expect(state.body.timer.phase).toBe('not_started')
     expect(state.body.challenges).toBeNull()
 
-    const detail = await t.detail('revcomp')
+    const detail = await t.detail('dna-transcription')
     expect(detail.body).toMatchObject({ available: false, challenge: null, state: null })
-    expect(detail.text).not.toContain('freezer')
+    expect(detail.text).not.toContain('template strand')
 
-    const submit = await t.submit('revcomp', 'TCAGGTACGCAT')
+    const submit = await t.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))
     expect(submit.status).toBe(409)
     expect(submit.body.error.code).toBe('not_running')
-    expect((await t.hint('revcomp', 1)).status).toBe(409)
+    expect((await t.hint('dna-transcription', 1)).status).toBe(409)
     expect((await t.focus('blur')).body.recorded).toBe(false)
   })
 
@@ -309,92 +315,116 @@ describe('during the event', () => {
     expect(Object.keys(r.body.challenges[0]).sort()).toEqual(
       ['capPercent', 'difficulty', 'domain', 'hintLevel', 'id', 'order', 'points', 'pointsAwarded', 'solved', 'title', 'worth'],
     )
-    const d = await alpha.detail('ecori')
+    const d = await alpha.detail('ecori-sites')
     expect(d.body.available).toBe(true)
     expect(d.body.challenge.story).toContain('EcoRI')
-    expect(d.body.challenge.data).toBe('CCTAGGAATTCTTACCGGATCCATGGAATTCAAT')
+    expect(d.body.challenge.data).toBe(asText(forTeam('Alpha', 'ecori-sites').data!))
     expect(d.body.state.unlockedHints).toEqual([])
-    expect(d.body.state.nextHint).toMatchObject({ level: 1, capPercent: 85, worthAfter: 128, revealsAnswer: false })
+    expect(d.body.state.nextHint).toMatchObject({ level: 1, capPercent: 85, worthAfter: 85, revealsAnswer: false })
     expect(JSON.stringify(d.body)).not.toMatch(/"answers"|"hints"|"tolerance"/)
     expect((await alpha.detail('does-not-exist')).status).toBe(404)
   })
 
-  it('a wrong answer starts a cooldown, then the right answer scores full points', async () => {
-    const wrong = await alpha.submit('revcomp', 'ATGC')
-    expect(wrong.status).toBe(200)
-    expect(wrong.body).toMatchObject({ result: 'wrong', attemptsLeft: 9, cooldownMs: 1000 })
+  it("every team is given its own version of every challenge - the same on every request - and a neighbour's answer does not work", async () => {
+    for (const c of challenges) {
+      const a1 = await alpha.detail(c.id)
+      const a2 = await alpha.detail(c.id)
+      const b1 = await bravo.detail(c.id)
+      const mineA = forTeam('Alpha', c.id)
+      const mineB = forTeam('Bravo', c.id)
+      expect(a1.body.challenge.data, `${c.id}: Alpha gets her own version`).toBe(asText(mineA.data!))
+      expect(b1.body.challenge.data, `${c.id}: Bravo gets his own version`).toBe(asText(mineB.data!))
+      expect(a2.body.challenge.data, `${c.id}: asking again never changes it`).toBe(a1.body.challenge.data)
+      expect(a1.body.challenge.data, `${c.id}: two teams, two datasets`).not.toBe(b1.body.challenge.data)
+      expect(a1.body.challenge.story).toBe(asText(mineA.story))
+      // the hints a team may later unlock belong to its own version too, and nothing of another version is in its payload
+      expect(a1.text).not.toContain(mineB.answers[0])
+      expect(b1.text).not.toContain(mineA.answers[0])
+      expect(a1.body.state.unlockedHints).toEqual([])
+    }
+    // Bravo tries Alpha's answer on a challenge neither has solved: wrong, and it costs an attempt
+    const stolen = await bravo.submit('protein-message', flagFor('Alpha', 'protein-message'))
+    expect(stolen.status).toBe(200)
+    expect(stolen.body).toMatchObject({ result: 'wrong', attemptsLeft: 2 })
+    expect((await bravo.detail('protein-message')).body.state).toMatchObject({ wrong: 1, solved: false })
+  })
 
-    const tooSoon = await alpha.submit('revcomp', 'TCAGGTACGCAT')
+  it('a wrong answer starts a cooldown, then the right answer scores full points', async () => {
+    const wrong = await alpha.submit('dna-transcription', 'ATGC')
+    expect(wrong.status).toBe(200)
+    expect(wrong.body).toMatchObject({ result: 'wrong', attemptsLeft: 2, cooldownMs: 1000 })
+
+    const tooSoon = await alpha.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))
     expect(tooSoon.status).toBe(429)
     expect(tooSoon.body.error.code).toBe('cooldown')
     expect(tooSoon.body.error.retryAfterMs).toBeGreaterThan(0)
     expect(tooSoon.headers.get('retry-after')).toBeTruthy()
 
-    const mid = await alpha.detail('revcomp')
-    expect(mid.body.state).toMatchObject({ wrong: 1, attemptsLeft: 9, solved: false })
+    const mid = await alpha.detail('dna-transcription')
+    expect(mid.body.state).toMatchObject({ wrong: 1, attemptsLeft: 2, solved: false })
     expect(mid.body.state.cooldownMs).toBeGreaterThan(0)
 
     await sleep(1150)
-    const right = await alpha.submit('revcomp', "5'-tcag gtacgcat-3'")
+    const right = await alpha.submit('dna-transcription', `5'-${flagFor('Alpha', 'dna-transcription').slice(5, -1).toLowerCase().replace(/(.{4})/g, '$1 ')}-3'`)
     expect(right.status).toBe(200)
     expect(right.body).toEqual({ result: 'correct', points: 100, hintLevel: 0 })
 
-    const done = await alpha.detail('revcomp')
+    const done = await alpha.detail('dna-transcription')
     expect(done.body.state).toMatchObject({ solved: true, pointsAwarded: 100, nextHint: null, cooldownMs: 0 })
-    const again = await alpha.submit('revcomp', 'TCAGGTACGCAT')
+    const again = await alpha.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))
     expect(again.status).toBe(409)
     expect(again.body.error.code).toBe('already_solved')
   })
 
   it('hints unlock one level at a time, reveal text only after the unlock, and cap the points', async () => {
-    const c = chal('ecori')
-    const skip = await alpha.hint('ecori', 2)
+    const c = forTeam('Alpha', 'ecori-sites')
+    const skip = await alpha.hint('ecori-sites', 2)
     expect(skip.status).toBe(409)
     expect(skip.body.error.code).toBe('bad_level')
     expect(skip.text).not.toContain(c.hints[1])
 
-    const one = await alpha.hint('ecori', 1)
+    const one = await alpha.hint('ecori-sites', 1)
     expect(one.status).toBe(200)
     expect(one.body).toEqual({ level: 1, hint: c.hints[0] })
-    expect((await alpha.hint('ecori', 1)).status).toBe(200)
+    expect((await alpha.hint('ecori-sites', 1)).status).toBe(200)
 
-    const d = await alpha.detail('ecori')
-    expect(d.body.state).toMatchObject({ hintLevel: 1, capPercent: 85, worth: 128, unlockedHints: [c.hints[0]] })
-    expect(d.body.state.nextHint).toMatchObject({ level: 2, capPercent: 50, worthAfter: 75 })
+    const d = await alpha.detail('ecori-sites')
+    expect(d.body.state).toMatchObject({ hintLevel: 1, capPercent: 85, worth: 85, unlockedHints: [c.hints[0]] })
+    expect(d.body.state.nextHint).toMatchObject({ level: 2, capPercent: 50, worthAfter: 50 })
     expect(d.text).not.toContain(c.hints[1])
     expect(d.text).not.toContain(c.hints[2])
 
-    const bad = await alpha.hint('ecori', 'two')
+    const bad = await alpha.hint('ecori-sites', 'two')
     expect(bad.status).toBe(400)
-    expect((await alpha.hint('ecori', 4)).status).toBe(400)
+    expect((await alpha.hint('ecori-sites', 4)).status).toBe(400)
 
-    const solve = await alpha.submit('ecori', '20 nt')
-    expect(solve.body).toEqual({ result: 'correct', points: 128, hintLevel: 1 })
-    expect((await alpha.hint('ecori', 2)).status).toBe(409)
+    const solve = await alpha.submit('ecori-sites', flagFor('Alpha', 'ecori-sites'))
+    expect(solve.body).toEqual({ result: 'correct', points: 85, hintLevel: 1 })
+    expect((await alpha.hint('ecori-sites', 2)).status).toBe(409)
   })
 
   it('hint 3 reveals the answer and caps the challenge at 10 %', async () => {
-    const c = chal('cipher')
-    for (const level of [1, 2, 3]) expect((await bravo.hint('cipher', level)).status).toBe(200)
-    const d = await bravo.detail('cipher')
+    const c = forTeam('Bravo', 'restriction-gel')
+    for (const level of [1, 2, 3]) expect((await bravo.hint('restriction-gel', level)).status).toBe(200)
+    const d = await bravo.detail('restriction-gel')
     expect(d.body.state.unlockedHints).toEqual(c.hints)
     expect(d.body.state.nextHint).toBeNull()
-    expect(d.body.state.worth).toBe(30)
-    const r = await bravo.submit('cipher', 'BIO{helix}')
-    expect(r.body).toEqual({ result: 'correct', points: 30, hintLevel: 3 })
+    expect(d.body.state.worth).toBe(40)
+    const r = await bravo.submit('restriction-gel', `BIO{${flagFor('Bravo', 'restriction-gel').slice(5, -1).toLowerCase()}}`)
+    expect(r.body).toEqual({ result: 'correct', points: 40, hintLevel: 3 })
   })
 
   it('scores update everywhere: dashboard, leaderboard, admin', async () => {
     const a = await alpha.state()
-    expect(a.body.team).toMatchObject({ name: 'Alpha', score: 228, solved: 2, hintsUsed: 1, rank: 1 })
+    expect(a.body.team).toMatchObject({ name: 'Alpha', score: 185, solved: 2, hintsUsed: 1, rank: 1 })
     const lb = await call('leaderboard', 'GET', '/api/leaderboard')
-    expect(lb.body.rows.map((r: { name: string; score: number }) => [r.name, r.score]).slice(0, 2)).toEqual([['Alpha', 228], ['Bravo', 30]])
-    expect(lb.body.rows[0].firstBloods.sort()).toEqual([1, 3])
+    expect(lb.body.rows.map((r: { name: string; score: number }) => [r.name, r.score]).slice(0, 2)).toEqual([['Alpha', 185], ['Bravo', 40]])
+    expect(lb.body.rows[0].firstBloods.sort()).toEqual([1, 2])
     expect(lb.body.rows[1].firstBloods).toEqual([10])
     expect(Object.keys(lb.body.rows[0]).sort()).toEqual(['firstBloods', 'lastSolveElapsedSec', 'name', 'rank', 'score', 'solves'])
     const ov = await admin.overview()
-    expect(ov.teams[0]).toMatchObject({ name: 'Alpha', score: 228, hintsUsed: 1, mark: 20 })
-    expect(ov.teams[0].progress.ecori).toEqual({ hintLevel: 1, solved: true })
+    expect(ov.teams[0]).toMatchObject({ name: 'Alpha', score: 185, hintsUsed: 1, mark: 20 })
+    expect(ov.teams[0].progress['ecori-sites']).toEqual({ hintLevel: 1, solved: true })
     expect(ov.submissions.length).toBeGreaterThanOrEqual(4)
     expect(ov.submissions.some((s: { raw: string; correct: boolean }) => s.raw === 'ATGC' && !s.correct)).toBe(true)
   })
@@ -405,7 +435,7 @@ describe('during the event', () => {
     expect((await alpha.focus('hidden')).body.recorded).toBe(true)
     expect((await alpha.focus('explode')).status).toBe(400)
     const ov = await admin.overview()
-    expect(ov.teams.find((t: { name: string }) => t.name === 'Alpha')).toMatchObject({ blur: 2, hidden: 1, score: 228 })
+    expect(ov.teams.find((t: { name: string }) => t.name === 'Alpha')).toMatchObject({ blur: 2, hidden: 1, score: 185 })
     expect(ov.focusFeed.length).toBeGreaterThanOrEqual(3)
   })
 
@@ -417,7 +447,7 @@ describe('during the event', () => {
     expect((await admin.post('adjust', '/api/admin/adjust', { teamId: 'not-a-team', delta: 5, reason: 'nope' })).status).toBe(404)
     expect((await admin.post('adjust', '/api/admin/adjust', { teamId: id, delta: 20, reason: 'Invigilator: network outage at 10:12' })).status).toBe(200)
     const ov = await admin.overview()
-    expect(ov.teams.find((t: { name: string }) => t.name === 'Bravo').score).toBe(50)
+    expect(ov.teams.find((t: { name: string }) => t.name === 'Bravo').score).toBe(60)
     expect(ov.adjustments[0]).toMatchObject({ team: 'Bravo', delta: 20, reason: 'Invigilator: network outage at 10:12' })
   })
 
@@ -426,9 +456,9 @@ describe('during the event', () => {
     const paused = await alpha.state()
     expect(paused.body.timer.phase).toBe('paused')
     expect(paused.body.challenges).toBeNull()
-    expect((await alpha.detail('operon')).body.available).toBe(false)
-    expect((await alpha.submit('operon', '111000')).status).toBe(409)
-    expect((await alpha.hint('operon', 1)).status).toBe(409)
+    expect((await alpha.detail('lac-operon')).body.available).toBe(false)
+    expect((await alpha.submit('lac-operon', flagFor('Alpha', 'lac-operon'))).status).toBe(409)
+    expect((await alpha.hint('lac-operon', 1)).status).toBe(409)
     expect((await admin.event('pause')).status).toBe(409)
     const before = paused.body.timer.remainingMs
     await sleep(300)
@@ -436,7 +466,7 @@ describe('during the event', () => {
 
     expect((await admin.event('resume')).status).toBe(200)
     expect((await alpha.state()).body.challenges).toHaveLength(10)
-    expect((await alpha.submit('operon', '111000')).body).toMatchObject({ result: 'correct', points: 250 })
+    expect((await alpha.submit('lac-operon', flagFor('Alpha', 'lac-operon'))).body).toMatchObject({ result: 'correct', points: 200 })
   })
 
   it('freezes the public leaderboard in the last minutes, but not the organizer view', async () => {
@@ -451,16 +481,16 @@ describe('during the event', () => {
     expect(lbFrozen.frozen).toBe(true)
     expect(lbFrozen.final).toBe(false)
 
-    const s = await alpha.submit('plasmid', 'Tetracycline')
-    expect(s.body).toMatchObject({ result: 'correct', points: 200 })
+    const s = await alpha.submit('gene-switch', flagFor('Alpha', 'gene-switch').slice(5, -1))
+    expect(s.body).toMatchObject({ result: 'correct', points: 150 })
 
     const lbAfter = (await call('leaderboard', 'GET', '/api/leaderboard')).body
     expect(lbAfter.rows.find((r: { name: string }) => r.name === 'Alpha').score).toBe(alphaScoreBefore)
     const own = await alpha.state()
-    expect(own.body.team.score).toBe(alphaScoreBefore + 200)
+    expect(own.body.team.score).toBe(alphaScoreBefore + 150)
     expect(own.body.team.rankFrozen).toBe(true)
     const ov = await admin.overview()
-    expect(ov.teams.find((t: { name: string }) => t.name === 'Alpha').score).toBe(alphaScoreBefore + 200)
+    expect(ov.teams.find((t: { name: string }) => t.name === 'Alpha').score).toBe(alphaScoreBefore + 150)
   })
 
   it('time up: submissions stop, the board stays frozen until the organizer ends the event', async () => {
@@ -469,7 +499,7 @@ describe('during the event', () => {
     expect(state.body.timer.phase).toBe('expired')
     expect(state.body.timer.remainingMs).toBe(0)
     expect(state.body.challenges).toHaveLength(10)
-    const r = await alpha.submit('pcr', 'MgCl2')
+    const r = await alpha.submit('cafeteria', flagFor('Alpha', 'cafeteria'))
     expect(r.status).toBe(409)
     expect(r.body.error.phase).toBe('expired')
     expect((await call('leaderboard', 'GET', '/api/leaderboard')).body.frozen).toBe(true)
@@ -480,8 +510,8 @@ describe('during the event', () => {
     const lb = (await call('leaderboard', 'GET', '/api/leaderboard')).body
     expect(lb).toMatchObject({ frozen: false, final: true })
     expect(lb.rows[0]).toMatchObject({ name: 'Alpha', rank: 1 })
-    expect(lb.rows[0].score).toBe(228 + 250 + 200)
-    expect((await alpha.submit('pcr', 'MgCl2')).status).toBe(409)
+    expect(lb.rows[0].score).toBe(185 + 200 + 150)
+    expect((await alpha.submit('cafeteria', flagFor('Alpha', 'cafeteria'))).status).toBe(409)
     expect((await admin.event('end')).status).toBe(409)
     expect((await admin.event('reopen')).status).toBe(200)
     expect((await call('leaderboard', 'GET', '/api/leaderboard')).body.final).toBe(false)
@@ -495,21 +525,23 @@ describe('during the event', () => {
     const lines = r.text.replace('\uFEFF', '').trim().split('\r\n')
     expect(lines[0]).toBe('rank,team,members,score,solves,hints_used,last_solve_elapsed,last_solve_time_utc,marks_out_of_20')
     expect(lines).toHaveLength(1 + 2) // 2 teams (Alpha, Bravo)
-    expect(lines[1]).toMatch(/^1,Alpha,Asha Leader; Ravi Member; Meera Member; Kabir Member,678,4,1,\d\d:\d\d,\d{4}-\d\d-\d\dT.*,20$/)
+    expect(lines[1]).toMatch(/^1,Alpha,Asha Leader; Ravi Member; Meera Member; Kabir Member,535,4,1,\d\d:\d\d,\d{4}-\d\d-\d\dT.*,20$/)
     expect(lines.some((l) => l.startsWith('2,Bravo'))).toBe(true)
   })
 
-  it('never sent an answer or an un-earned hint to a team', () => {
-    const all = transcript.join('\n')
+  it('never sent an answer, or a hint that was not unlocked, for ANY version of ANY challenge', () => {
+    let all = transcript.join('\n')
     expect(all.length).toBeGreaterThan(5000)
-    const unlocked = new Set<string>([chal('ecori').hints[0], ...chal('cipher').hints])
-    for (const c of challenges) {
-      for (const hint of c.hints) {
-        if (!unlocked.has(hint)) expect(all, `hint leaked: ${hint}`).not.toContain(hint)
-      }
-      for (const answer of c.answers) {
-        if (answer.length < 5 || c.id === 'plasmid' || c.id === 'cipher') continue
-        expect(all, `answer leaked: ${answer}`).not.toContain(answer)
+    // the only hint texts a team legitimately received: Alpha's hint 1 of one challenge, and all of Bravo's hints of another
+    const earned = [forTeam('Alpha', 'ecori-sites').hints[0], ...forTeam('Bravo', 'restriction-gel').hints]
+    for (const hint of earned) for (const text of [hint, JSON.stringify(hint).slice(1, -1)]) all = all.split(text).join('')
+    for (const base of challenges) {
+      for (const c of allVariants(base)) {
+        for (const hint of c.hints) expect(all, `hint leaked: ${hint}`).not.toContain(hint)
+        for (const answer of c.answers) {
+          if (answer.length < 5) continue
+          expect(all, `answer leaked: ${answer}`).not.toContain(answer)
+        }
       }
     }
   })
@@ -530,7 +562,7 @@ describe('reset', () => {
     expect(ov.event.durationSec).toBe(600)
     const t = team(teamCookies.Alpha)
     expect((await admin.event('start')).status).toBe(200)
-    expect((await t.submit('revcomp', 'TCAGGTACGCAT')).body).toMatchObject({ result: 'correct', points: 100 })
+    expect((await t.submit('dna-transcription', flagFor('Alpha', 'dna-transcription'))).body).toMatchObject({ result: 'correct', points: 100 })
   })
 
   it('teams can no longer be deleted once the event has started', async () => {

@@ -10,6 +10,19 @@ export interface Tolerance {
   rel?: number
 }
 
+/**
+ * One alternative version of a challenge. Title, points, difficulty, order, match mode and attempt limit are shared;
+ * only what the team reads and what counts as correct differs. Leave `story` out to reuse the challenge's own story.
+ */
+export interface ChallengeVariant {
+  story?: string | string[]
+  /** Required whenever the challenge itself has `data`: a variant must bring its own numbers/sequences. */
+  data?: string | string[]
+  answers: string[]
+  tolerance?: Tolerance
+  hints: [string, string, string]
+}
+
 /** The shape of one entry in content/challenges.ts */
 export interface Challenge {
   id: string
@@ -35,6 +48,11 @@ export interface Challenge {
   hints: [string, string, string]
   /** Optional: override the global wrong-attempt limit for this challenge only. */
   maxWrongAttempts?: number
+  /**
+   * Optional extra versions. The challenge's own story/data/answers/hints are version 1; each entry here is another version.
+   * Every team is given exactly ONE version of this challenge (see lib/variants.ts for who gets which).
+   */
+  variants?: ChallengeVariant[]
 }
 
 /** What a browser may see about a challenge card (no story, no answers). */

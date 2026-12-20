@@ -5,6 +5,7 @@ import { challenges } from '@/content/challenges'
 import { validateChallenges } from '@/lib/validate-content'
 import { toCard, toDetail } from '@/lib/public-challenge'
 import { asText } from '@/lib/text'
+import { allVariants } from '@/lib/variants'
 import type { Challenge } from '@/lib/types'
 
 const fileExists = (url: string) => fs.existsSync(path.join(process.cwd(), 'public', url))
@@ -65,8 +66,7 @@ describe('what a browser may see (public challenge payloads)', () => {
         const whole = JSON.stringify(payload)
         for (const hint of c.hints) expect(whole, `${c.id}: hint text leaked`).not.toContain(hint)
 
-        // The story/data are meant to be shown (an author may even mention the answer word in the question, as
-        // challenge 7 does). Everything ELSE in the payload - titles, format hints, file names - must not contain it.
+        // The story/data are meant to be shown (an author may even mention the answer word in the question). Everything ELSE in the payload - titles, format hints, file names - must not contain it.
         const { story: _story, data: _data, ...rest } = payload as unknown as Record<string, unknown>
         void _story
         void _data
@@ -87,10 +87,23 @@ describe('what a browser may see (public challenge payloads)', () => {
     const d = toDetail(challenges[1])
     expect(d.story).toBe(asText(challenges[1].story))
     expect(d.data).toBe(asText(challenges[1].data!))
-    expect(d.maxWrongAttempts).toBe(10)
+    expect(d.maxWrongAttempts).toBe(3) // set per challenge in content/challenges.ts
     expect(Object.keys(d).sort()).toEqual([
       'data', 'difficulty', 'domain', 'files', 'formatHint', 'id', 'match', 'maxWrongAttempts', 'order', 'points', 'story', 'title',
     ])
+  })
+
+  it("no version's answers or hints are in any payload, and the other versions are not in a team's payload either", () => {
+    for (const base of challenges) {
+      const [mine, ...others] = allVariants(base)
+      const json = JSON.stringify(toDetail(mine)) + JSON.stringify(toCard(mine))
+      for (const hint of mine.hints) expect(json, base.id).not.toContain(hint)
+      for (const other of others) {
+        for (const hint of other.hints) expect(json, base.id).not.toContain(hint)
+        if (other.data !== undefined) expect(json, `${base.id}: another version's data`).not.toContain(JSON.stringify(asText(other.data)).slice(1, -1))
+      }
+      expect(Object.keys(toDetail(base))).not.toContain('variants')
+    }
   })
 
   it('a new field added to a challenge cannot leak by accident', () => {

@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { challenges } from '../content/challenges'
 import { asText } from '../lib/text'
+import { allVariants } from '../lib/variants'
 
 const root = process.cwd()
 const MIN_ANSWER_LENGTH = 5
@@ -50,20 +51,32 @@ function variantsOf(text: string): string[] {
 function buildNeedles(): { needles: Needle[]; skippedAnswers: string[] } {
   const needles: Needle[] = []
   const skippedAnswers: string[] = []
-  for (const c of challenges) {
-    for (const hint of c.hints) needles.push({ challenge: c.id, kind: 'hint', text: hint, variants: variantsOf(hint), wholeWord: false })
-    for (const block of [asText(c.story), asText(c.data ?? '')]) {
-      for (const line of block.split('\n').map((l) => l.trim())) {
-        if (line.length >= MIN_LINE_LENGTH) needles.push({ challenge: c.id, kind: 'story', text: line, variants: variantsOf(line), wholeWord: false })
-      }
+  const seen = new Set<string>() // versions of a challenge share most of their text: search for each piece once
+  const add = (needle: Needle) => {
+    const key = `${needle.kind}|${needle.text}`
+    if (!seen.has(key)) {
+      seen.add(key)
+      needles.push(needle)
     }
-    for (const answer of c.answers) {
-      if (answer.trim().length >= MIN_ANSWER_LENGTH) {
-        needles.push({ challenge: c.id, kind: 'answer', text: answer.trim(), variants: variantsOf(answer.trim()), wholeWord: true })
-      } else {
-        skippedAnswers.push(`${c.id}: "${answer}"`)
+  }
+  for (const challenge of challenges) {
+    // every version a team can be given has its own story, data, hints and answers - all of them are secrets until earned
+    allVariants(challenge).forEach((c, i) => {
+      const name = i === 0 ? c.id : `${c.id} (version ${i + 1})`
+      for (const hint of c.hints) add({ challenge: name, kind: 'hint', text: hint, variants: variantsOf(hint), wholeWord: false })
+      for (const block of [asText(c.story), asText(c.data ?? '')]) {
+        for (const line of block.split('\n').map((l) => l.trim())) {
+          if (line.length >= MIN_LINE_LENGTH) add({ challenge: name, kind: 'story', text: line, variants: variantsOf(line), wholeWord: false })
+        }
       }
-    }
+      for (const answer of c.answers) {
+        if (answer.trim().length >= MIN_ANSWER_LENGTH) {
+          add({ challenge: name, kind: 'answer', text: answer.trim(), variants: variantsOf(answer.trim()), wholeWord: true })
+        } else {
+          skippedAnswers.push(`${name}: "${answer}"`)
+        }
+      }
+    })
   }
   return { needles, skippedAnswers }
 }
@@ -142,7 +155,7 @@ function main() {
   }
 
   console.log(`check:leaks - scanned ${scanned} files (${(bytes / 1024).toFixed(0)} KB: ${clientJs.length} client scripts, ${prerendered.length} pre-rendered pages, ${publicFiles.length} public files)`)
-  console.log(`              looked for ${needles.length} secrets: hints, story lines and answers from ${challenges.length} challenges`)
+  console.log(`              looked for ${needles.length} secrets: hints, story lines and answers from ${challenges.length} challenges (${challenges.reduce((n, c) => n + 1 + (c.variants?.length ?? 0), 0)} versions)`)
   if (skippedAnswers.length) console.log(`              too short to search reliably (covered by the story/hint search): ${skippedAnswers.join(', ')}`)
 
   if (leaks.length) {

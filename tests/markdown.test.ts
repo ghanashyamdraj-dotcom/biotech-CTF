@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { challenges } from '@/content/challenges'
 import { Markdown } from '@/components/Markdown'
 import { asText } from '@/lib/text'
+import { allVariants } from '@/lib/variants'
 
 const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }))
 
@@ -31,13 +32,15 @@ describe('Markdown (stories and hints)', () => {
   })
 
   it('renders every shipped story and hint, keeping the italic species name', () => {
-    for (const c of challenges) {
-      expect(html(asText(c.story)), c.id).toContain('<p>')
-      for (const h of c.hints) expect(html(h), c.id).toContain('<p>')
+    for (const base of challenges) {
+      for (const c of allVariants(base)) {
+        expect(html(asText(c.story)), c.id).toContain('<p>')
+        for (const h of c.hints) expect(html(h), c.id).toContain('<p>')
+      }
     }
-    const operon = html(asText(challenges.find((c) => c.id === 'operon')!.story))
+    const operon = html(asText(challenges.find((c) => c.id === 'lac-operon')!.story))
     expect(operon).toContain('<em>E. coli</em>')
-    expect(operon).toContain('<li><strong>A:</strong> wild type')
-    expect((operon.match(/<li>/g) ?? []).length).toBe(6)
+    expect(operon).toContain('<li><strong>The repressor:</strong> when lactose is absent')
+    expect((operon.match(/<li>/g) ?? []).length).toBe(5)
   })
 })

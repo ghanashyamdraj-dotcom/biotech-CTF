@@ -2,6 +2,7 @@ import { requireTeam } from '@/lib/server/auth'
 import { getChallenge } from '@/lib/server/content'
 import { realDeps, submitAnswerFlow } from '@/lib/server/game'
 import { ApiError, assertSameOrigin, handle, json, readJson } from '@/lib/server/http'
+import { challengeForTeam } from '@/lib/server/variants'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -9,8 +10,9 @@ export const POST = handle(async (req, ctx: Ctx) => {
   assertSameOrigin(req)
   const { id } = await ctx.params
   const team = await requireTeam(req)
-  const challenge = getChallenge(id)
-  if (!challenge) throw new ApiError(404, 'not_found', 'No such challenge.')
+  const base = getChallenge(id)
+  if (!base) throw new ApiError(404, 'not_found', 'No such challenge.')
+  const challenge = await challengeForTeam(team.id, base) // the version this team was given
   const body = await readJson<{ answer?: unknown }>(req, 2000)
   return json(await submitAnswerFlow(realDeps, team.id, challenge, body.answer))
 })

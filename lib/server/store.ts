@@ -49,6 +49,11 @@ export async function listTeams(): Promise<TeamRow[]> {
   })
 }
 
+/** Team ids in creation order - the same order as listTeams(). It decides which version of each challenge a team gets (lib/variants.ts). */
+export async function listTeamIdsInOrder(): Promise<string[]> {
+  return (await selectAll<{ id: string }>('teams', ['created_at', 'name'])).map((t) => t.id)
+}
+
 export async function getTeam(id: string): Promise<TeamRow | null> {
   if (!UUID.test(id)) return null
   const rows = unwrap(await db().from('teams').select('*').eq('id', id), 'read team') as TeamRow[]

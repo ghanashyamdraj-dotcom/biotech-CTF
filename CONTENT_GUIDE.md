@@ -34,6 +34,33 @@ save, run the two checks below, then redeploy.
 },
 ```
 
+### Versions - every team gets its own numbers
+
+Every challenge has **5 versions**. The `story`, `data`, `answers` and `hints` written directly in the challenge are **version 1**; the `variants` list holds versions 2 to 5:
+
+```ts
+{
+  id: "ecori-sites", ... points: 100,
+  story: [ ... ],                       // shared by all versions unless a version brings its own
+  data: ["AGAGACGAATTTC..."],           // version 1
+  answers: ["FLAG{7}", "7"],
+  hints: [ "...", "...", "The flag is `FLAG{7}`." ],
+  variants: [
+    { data: ["GGTCA..."], answers: ["FLAG{5}", "5"], hints: [ "...", "...", "The flag is `FLAG{5}`." ] },   // version 2
+    // versions 3, 4, 5 ...
+  ],
+}
+```
+
+* **Who gets which:** every team is given exactly **one version of every challenge**, fixed for the whole event (refreshing or logging in again never changes it). Teams
+  are numbered 1, 2, 3 ... in the order they were created, and the versions rotate: five neighbouring teams never share a version of the same question, and any two teams
+  share at most 2 of the 10 questions. The rule is in `lib/variants.ts`; with 5 versions it keeps every team's set different for up to **20 teams** (the 21st team repeats the set of the 1st).
+* **Title, points, difficulty, order, `match` and `maxWrongAttempts` are shared** - only the story, data, answers, tolerance and hints can differ, so every team has an equally hard question worth the same points.
+* **A version must bring its own `data`** whenever the challenge has `data`, its own `answers` and its own three hints (hint 3 reveals *that version's* answer). `check:content` complains otherwise.
+* **Keep versions equally hard** and change only the numbers/sequences. Give every version a different first answer - `check:content` warns if two share one.
+* **The organizer's key** - which version each team has and what every version accepts - is `npm run variants` (add `-- --live` for the real team names, `-- --sheets` for one answer sheet per team). It prints every answer: keep it private.
+* To go back to one shared text, delete the `variants` list.
+
 ### Rules of the file format (the only "programming" you need)
 
 * Text goes **between double quotes**: `"like this"`. Apostrophes are fine inside (`"Lab 7's freezer"`).
@@ -84,7 +111,7 @@ If you give both, either one is enough.
 
 ## Add, remove or reorder challenges
 
-* **Add**: copy a whole `{ ... },` block, paste it before the closing `]`, and change every field. Give it a new `id` and the next `order`.
+* **Add**: copy a whole `{ ... },` block, paste it before the closing `]`, and change every field (including every version in `variants`). Give it a new `id` and the next `order`.
 * **Remove**: delete the whole block. (Orders may have gaps, but must not repeat.)
 * **Reorder**: change the `order` numbers.
 * The rules page, the "x/10 flags" counters and the total points update by themselves.
@@ -92,7 +119,7 @@ If you give both, either one is enough.
 ## After every edit - two commands
 
 ```powershell
-npm run check:content    # catches typos: missing hints, duplicate ids, answers that are not numbers, missing files ...
+npm run check:content    # catches typos: missing hints, duplicate ids, answers that are not numbers, missing files, incomplete versions ...
 npm test                 # re-computes the answers of the starter puzzles from your text
 ```
 
@@ -105,7 +132,10 @@ The tests find the starter challenges by their `id` and **recalculate the answer
   `check:content` and by the leak test; you can add your own verification to `tests/content-answers.test.ts` by copying one of the
   existing blocks.
 
-## The FASTA challenge (challenge 9)
+## The FASTA challenge (retired)
+
+No current challenge uses it - the generator, `lib/fasta.ts` and `public/files/outbreak_samples.fasta` are kept only in case you want a download-based
+puzzle again. The notes below still apply to that case.
 
 `public/files/outbreak_samples.fasta` is produced by a seeded script, so the answer is reproducible:
 

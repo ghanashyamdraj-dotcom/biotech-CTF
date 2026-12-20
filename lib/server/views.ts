@@ -13,6 +13,7 @@ import type {
 import { toCard, toDetail } from '@/lib/public-challenge'
 import { capPercent, computeStandings, pointsFor, type Standing } from '@/lib/scoring'
 import { canViewContent, computeTimer, type TimerInfo } from '@/lib/timer'
+import { resolveForTeam, teamIndexOf } from '@/lib/variants'
 import type { AdjustmentRow, Challenge, EventRow, HintRow, SolveRow, SubmissionRow, TeamRow } from '@/lib/types'
 import { allChallenges, getChallenge } from './content'
 import * as store from './store'
@@ -152,11 +153,13 @@ export function buildChallengeState(team: TeamRow, challenge: Challenge, snap: S
 }
 
 export async function buildChallengeDetail(team: TeamRow, challengeId: string, snap: Snapshot): Promise<ChallengeDetailPayload | null> {
-  const challenge = getChallenge(challengeId)
-  if (!challenge) return null
+  const base = getChallenge(challengeId)
+  if (!base) return null
   if (!canViewContent(snap.timer)) {
     return { timer: timerPayload(snap), teamName: team.name, available: false, challenge: null, state: null }
   }
+  // the version of this challenge this team was given (teams are numbered in creation order, the order of snap.teams)
+  const challenge = resolveForTeam(base, teamIndexOf(snap.teams.map((t) => t.id), team.id))
   const submissions = await store.teamChallengeSubmissions(team.id, challenge.id)
   return {
     timer: timerPayload(snap),

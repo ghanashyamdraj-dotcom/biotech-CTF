@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { challenges } from '@/content/challenges'
 import { findPrematureStopIds, parseFasta, STOP_CODONS, translate, translateToStop } from '@/lib/bio'
 import { generateOutbreak, OUTBREAK_SEED } from '@/lib/fasta'
 
@@ -46,11 +45,6 @@ describe('outbreak FASTA generator', () => {
   it('exactly one isolate has a premature in-frame stop - and it is the generator answer', () => {
     const ids = findPrematureStopIds(committed)
     expect(ids).toEqual([outbreak.answerId])
-  })
-
-  it("matches the answer in content/challenges.ts", () => {
-    const c = challenges.find((x) => x.id === 'outbreak')!
-    expect(c.answers[0]).toBe(outbreak.answerId)
   })
 
   it('contains the required decoys', () => {

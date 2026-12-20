@@ -2,6 +2,7 @@ import { parseNumber } from './answers'
 import { asText } from './text'
 import { HINT_COUNT } from '@/config/rules'
 import type { Challenge } from './types'
+import { allVariants } from './variants'
 
 export interface ContentReport {
   errors: string[]
@@ -86,6 +87,39 @@ export function validateChallenges(
 
     if (c.maxWrongAttempts !== undefined && (!Number.isInteger(c.maxWrongAttempts) || c.maxWrongAttempts < 1)) {
       err('`maxWrongAttempts` must be a whole number, 1 or more.')
+    }
+
+    // ---- extra versions (`variants`): every one must be as complete as the challenge itself
+    if (c.variants !== undefined) {
+      if (!Array.isArray(c.variants)) err('`variants` must be a list.')
+      else {
+        c.variants.forEach((variant, vi) => {
+          const vwhere = `version ${vi + 2}`
+          const verr = (msg: string) => err(`${vwhere}: ${msg}`)
+          const vwarn = (msg: string) => warn(`${vwhere}: ${msg}`)
+          if (variant.story !== undefined && !asText(variant.story).trim()) verr('`story` is present but empty - remove it to reuse the challenge story.')
+          if (c.data !== undefined && (variant.data === undefined || !asText(variant.data).trim())) verr('the challenge has `data`, so every version needs its own `data`.')
+          if (c.data === undefined && variant.data !== undefined && !asText(variant.data).trim()) verr('`data` is present but empty.')
+          if (!Array.isArray(variant.answers) || variant.answers.length === 0 || variant.answers.some((a) => typeof a !== 'string' || !a.trim())) {
+            verr('`answers` needs at least one non-empty answer.')
+          } else if (c.match === 'number') {
+            const bad = variant.answers.filter((a) => parseNumber(a) === null)
+            if (bad.length) verr(`these answers are not numbers: ${bad.map((b) => `"${b}"`).join(', ')}.`)
+          } else if (c.match === 'sequence' && variant.answers.some((a) => !/[a-z]/i.test(a))) {
+            verr('a `sequence` answer must contain letters.')
+          }
+          if (!Array.isArray(variant.hints) || variant.hints.length !== HINT_COUNT || variant.hints.some((h) => typeof h !== 'string' || !h.trim())) {
+            verr(`needs exactly ${HINT_COUNT} non-empty hints.`)
+          } else if (Array.isArray(variant.answers) && variant.answers[0] && !variant.hints[HINT_COUNT - 1].toLowerCase().includes(String(variant.answers[0]).toLowerCase())) {
+            vwarn('hint 3 is supposed to reveal the answer, but it does not contain the first answer.')
+          }
+        })
+        // two versions with the same answer would let two teams share one solution
+        const firsts = allVariants(c).map((x) => String(x.answers?.[0] ?? '').trim().toLowerCase())
+        firsts.forEach((a, i) => {
+          if (a && firsts.indexOf(a) !== i) warn(`versions ${firsts.indexOf(a) + 1} and ${i + 1} have the same first answer.`)
+        })
+      }
     }
   })
 
